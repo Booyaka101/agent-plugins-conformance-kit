@@ -280,6 +280,8 @@ to the workspace. Temporary installation files and logs are removed after each r
 
 ```
 apconform run --adapter <path> [options]
+apconform fuzz --seed <n> [--cases <k>] [--adapters <a,b>] [--out <dir>] [options]
+apconform probe --adapter <path> [--require-launch] [--json <file>]
 apconform list [options]
 apconform rules [--json]
 apconform explain <rule-id>
@@ -289,7 +291,7 @@ apconform show <fixture-id>
 
 | Option | Meaning |
 | --- | --- |
-| `--adapter <path>` | The executable to test. Required for `run`. |
+| `--adapter <path>` | The executable to test. Required for `run` and `probe`. |
 | `--adapter-exec <cmd>` | Launch the adapter with this program instead of guessing from the extension. |
 | `--only <groups>` | `core`, `disputed`, `regressions` or `all`. Comma-separated. |
 | `--fixture <substring>` | Run only fixtures whose id contains this text. |
@@ -302,9 +304,25 @@ apconform show <fixture-id>
 | `--baseline <file>` | Gate on change against this file instead of on the total. |
 | `--update-baseline` | Write the current result to `--baseline` and exit 0. |
 | `--quiet` | Only print the summary and anything that is not a clean pass. |
+| `--seed <n>` | Non-negative integer seed for `fuzz`. |
+| `--cases <k>` | Number of seeded plugin trees to generate for `fuzz`. Default 25. |
+| `--adapters <a,b>` | Comma-separated list of 2+ adapters for `fuzz`. Defaults to `kuralle.mjs` and `pi.mjs`. |
+| `--adapter-execs <e,f>` | Optional comma-separated exec overrides matching `--adapters`. |
+| `--out <dir>` | Directory where `fuzz` writes minimized `fixture.json` reproducers and `summary.json`. |
+| `--max-shrink-tests <n>` | Maximum `ddmin` evaluations per divergence. Default 150. |
+| `--require-launch` | Fail `probe` when stdio MCP servers are not launched. |
 
-Exit codes: `0` all passed, `1` conformance failures or adapter errors, `2` the suite
-could not run at all.
+Exit codes: `0` all passed (or no divergences found), `1` conformance failures, divergences or adapter errors, `2` the command could not run at all.
+
+### Differential fuzzing and delta-debugging shrinker
+
+`apconform fuzz --seed <n>` generates deterministic valid and near-valid plugin trees covering unknown manifest fields, manifest edge cases, Unicode/case collisions, skill structure, `hooks.json` events, malformed MCP entries, and symlink escapes. It runs each tree across 2 or more adapters, shrinks any verdict disagreement with `ddmin` across files, symlinks, manifest keys, MCP entries, hook entries, and skill frontmatter, and writes ready-to-commit `fixture.json` reproducers under `--out`.
+
+The standalone zero-dependency shrinker is exported at `agent-plugins-conformance-kit/ddmin` (`ddmin`, `ddminObjectKeys`, `ddminPluginTree`).
+
+### Runtime observability probe
+
+`apconform probe --adapter <path>` runs a loopback-only HTTP proxy (`127.0.0.1`) and stages a fake-MCP stdio shim (`mcp.json` pointing to a Node JSON-RPC 2.0 probe script). It verifies `AP-5.2-NO-SCHEMA-FETCH` for every adapter and, for clients that launch stdio MCP subprocesses, verifies `AP-9.1-SUBPROCESS-VARIABLES`, `AP-9.2-EXPANSION-SCOPE`, `AP-9.2-LITERAL-UNKNOWN-PLACEHOLDER`, `AP-9.2-RESERVED-ENV-NAMES`, and `AP-7.2.1-CWD-DEFAULT-PLUGIN-ROOT`. Pass `--require-launch` to fail if subprocesses are not started.
 
 `apconform show <fixture-id>` prints a fixture: the rule it tests, the normative sentence,
 the plugin tree on disk, the manifest and `mcp.json`, and the expected load report. It is

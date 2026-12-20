@@ -30,6 +30,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./ddmin": {
+      "types": "./dist/ddmin.d.ts",
+      "default": "./dist/ddmin.js"
+    },
     "./rules.json": "./rules.json",
     "./report.schema.json": "./report.schema.json"
   },

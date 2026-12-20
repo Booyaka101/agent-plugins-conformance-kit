@@ -24,14 +24,16 @@ export {
 export type { Confidence, Rule, RuleTable, Severity } from './rules.js';
 export { loadRules, packageRoot, ruleIndex } from './rules.js';
 
-export type { AdapterResult, CorpusOptions, RunOptions, RunResult } from './runner.js';
+export type { AdapterResult, CorpusOptions, Launch, RunOptions, RunResult } from './runner.js';
 export {
   AdapterError,
   CorpusError,
   GROUPS,
   adapterLaunch,
+  createLink,
   fixtureRoot,
   isDirectory,
+  isWithin,
   loadCorpus,
   runAdapter,
   runFixture,
@@ -43,3 +45,61 @@ export { BaselineError, compareToBaseline, readBaseline, writeBaseline } from '.
 
 export type { Problem } from './verify.js';
 export { skillName, verifyCorpus } from './verify.js';
+
+export type {
+  DdminObjectResult,
+  DdminOptions,
+  DdminResult,
+  DdminTreeOptions,
+  DdminTreeResult,
+  DdminTreeSize,
+  Predicate,
+  VirtualLink,
+  VirtualPluginTree,
+} from './ddmin.js';
+export {
+  canonicalTreeKey,
+  ddmin,
+  ddminObjectKeys,
+  ddminPluginTree,
+  treeSize,
+} from './ddmin.js';
+
+export type {
+  AdapterOutcome,
+  AdapterSpec,
+  Divergence,
+  FuzzCase,
+  FuzzDivergenceRecord,
+  FuzzOptions,
+  FuzzResult,
+  MaterializedTree,
+  Rng,
+} from './fuzz.js';
+export {
+  buildReproducerFixture,
+  createRng,
+  detectDivergence,
+  fuzzAdapters,
+  generateFuzzCase,
+  materializeTree,
+  writeReproducer,
+} from './fuzz.js';
+
+export type {
+  HttpMcpRequest,
+  LoopbackProbe,
+  McpProbeCapture,
+  McpShimConfig,
+  ProbeCheck,
+  ProbeCheckStatus,
+  ProbeOptions,
+  ProbeResult,
+  ProxyAttempt,
+} from './probe.js';
+export {
+  createLoopbackProbe,
+  evaluateSubprocessCaptures,
+  generateMcpShimScript,
+  runRuntimeProbe,
+} from './probe.js';

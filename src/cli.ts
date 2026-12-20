@@ -18,7 +18,10 @@ import { verifyCorpus } from './verify.js';
 import { toJUnitXml } from './junit.js';
 import { BaselineError, compareToBaseline, readBaseline, writeBaseline, type Baseline } from './baseline.js';
 import type { FixtureGroup } from './diff.js';
+import { fuzzAdapters, type AdapterSpec } from './fuzz.js';
 import { isPositiveInteger, MAX_TIMEOUT_MS } from './options.js';
+import { runRuntimeProbe } from './probe.js';
+import { packageRoot } from './rules.js';
 
 const version = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
@@ -26,6 +29,8 @@ const USAGE = `apconform ${version} - Agent Plugins 1.0.0 client conformance sui
 
 Usage:
   apconform run --adapter <path> [options]
+  apconform fuzz --seed <n> [--cases <k>] [--adapters <a,b>] [--out <dir>] [options]
+  apconform probe --adapter <path> [--require-launch] [--json <file>]
   apconform list [--only <groups>] [--fixture <substring>] [--fixtures <dir>]
   apconform rules [--json]
   apconform verify [--fixtures <dir>]
@@ -49,6 +54,18 @@ Run options:
                          regressed against this file fail the run.
   --update-baseline      Write the current result to --baseline and exit 0.
   --quiet                Only print the summary and any failures.
+
+Fuzz options:
+  --seed <n>             Non-negative integer seed for deterministic tree generation.
+  --cases <k>            Number of fuzz cases to generate. Default: 25.
+  --adapters <a,b>       Comma-separated list of 2+ adapter paths to compare.
+                         Defaults to the shipped kuralle and pi adapters.
+  --adapter-execs <e,f>  Optional comma-separated exec overrides matching --adapters.
+  --out <dir>            Write minimized fixture.json reproducers and summary here.
+  --max-shrink-tests <n> Max ddmin evaluations per divergence. Default: 150.
+
+Probe options:
+  --require-launch       Fail when stdio MCP servers are not launched during probing.
 
 Use --help after any command to show this help.
 
@@ -132,6 +149,14 @@ const COMMAND_OPTIONS: Record<string, { values: string[]; switches: string[]; po
       ...CORPUS_OPTIONS, 'adapter', 'adapter-exec', 'timeout', 'concurrency', 'json', 'junit', 'baseline',
     ],
     switches: ['quiet', 'strict-reporting', 'update-baseline'],
+  },
+  fuzz: {
+    values: ['seed', 'cases', 'adapters', 'adapter-execs', 'out', 'timeout', 'max-shrink-tests', 'json'],
+    switches: ['quiet', 'strict-reporting'],
+  },
+  probe: {
+    values: ['adapter', 'adapter-exec', 'timeout', 'json'],
+    switches: ['require-launch'],
   },
   list: { values: CORPUS_OPTIONS, switches: [] },
   rules: { values: [], switches: ['json'] },
@@ -477,6 +502,139 @@ async function commandVerify(args: Args): Promise<number> {
   return 1;
 }
 
+async function commandFuzz(args: Args): Promise<number> {
+  const seedRaw = requireString(args.flags, 'seed');
+  const seed = Number(seedRaw);
+  if (!Number.isSafeInteger(seed) || seed < 0) {
+    throw new UsageError(`--seed must be a non-negative integer, got "${seedRaw}"`);
+  }
+  const cases = optionalNumber(args.flags, 'cases') ?? 25;
+  const timeoutMs = optionalNumber(args.flags, 'timeout', MAX_TIMEOUT_MS);
+  const maxShrinkTests = optionalNumber(args.flags, 'max-shrink-tests');
+  const outDir = optionalString(args.flags, 'out');
+  const jsonPath = optionalString(args.flags, 'json');
+  const quiet = args.flags.get('quiet') === true;
+  const strictReporting = args.flags.get('strict-reporting') === true;
+
+  const adaptersRaw = optionalString(args.flags, 'adapters');
+  const execsRaw = optionalString(args.flags, 'adapter-execs');
+  const execParts = execsRaw !== undefined ? execsRaw.split(',').map((s) => s.trim()) : [];
+
+  let adapters: AdapterSpec[];
+  if (adaptersRaw !== undefined) {
+    const paths = adaptersRaw.split(',').map((s) => s.trim()).filter(Boolean);
+    if (paths.length < 2) {
+      throw new UsageError('--adapters requires at least 2 comma-separated adapter paths');
+    }
+    if (execParts.length > 0 && execParts.length !== paths.length) {
+      throw new UsageError(
+        `--adapter-execs count (${execParts.length}) must match --adapters count (${paths.length})`,
+      );
+    }
+    adapters = paths.map((p, i) => {
+      const exec = execParts[i];
+      return exec ? { path: p, exec } : { path: p };
+    });
+  } else {
+    if (execParts.length > 0 && execParts.length !== 2) {
+      throw new UsageError(`--adapter-execs count (${execParts.length}) must match default 2 adapters`);
+    }
+    adapters = [
+      {
+        name: 'kuralle.mjs',
+        path: join(packageRoot, 'adapters', 'kuralle.mjs'),
+        ...(execParts[0] ? { exec: execParts[0] } : {}),
+      },
+      {
+        name: 'pi.mjs',
+        path: join(packageRoot, 'adapters', 'pi.mjs'),
+        exec: execParts[1] || 'node --experimental-strip-types',
+      },
+    ];
+  }
+
+  process.stdout.write(
+    `apconform ${version}  fuzz seed=${seed} cases=${cases} adapters=${adapters.map((a) => a.name ?? relative(process.cwd(), resolve(a.path))).join(',')}\n\n`,
+  );
+
+  const result = await fuzzAdapters({
+    seed,
+    cases,
+    adapters,
+    ...(outDir !== undefined ? { outDir } : {}),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    ...(maxShrinkTests !== undefined ? { maxShrinkTests } : {}),
+    strictReporting,
+    onCase: (ev) => {
+      if (ev.status === 'diverged') {
+        process.stdout.write(`DIVERGED case ${ev.index} (${(ev.channels ?? []).join(', ')})\n`);
+      } else if (!quiet && ev.status === 'skipped') {
+        process.stdout.write(`SKIP case ${ev.index} (${ev.reason ?? 'skipped'})\n`);
+      }
+    },
+  });
+
+  if (result.divergences.length > 0) {
+    process.stdout.write('\n');
+    for (const d of result.divergences) {
+      const files = Object.keys(d.minimizedTree.files).sort().join(', ');
+      process.stdout.write(
+        `${d.id}  case=${d.caseIndex}  channels=${d.channels.join(',')}  ` +
+          `shrunk=${d.originalSize.files}f/${d.originalSize.bytes}B -> ${d.minimizedSize.files}f/${d.minimizedSize.bytes}B ` +
+          `(${d.shrinkTests} ddmin tests)  files=[${files}]\n`,
+      );
+      if (d.outputDir) process.stdout.write(`  wrote ${d.outputDir}\n`);
+    }
+  }
+
+  process.stdout.write(
+    `\nfuzz         ${result.agreed} agree  ${result.rawDivergences} diverged (${result.divergences.length} unique)  ${result.skipped} skipped\n`,
+  );
+
+  if (jsonPath !== undefined) {
+    const resolved = resolve(jsonPath);
+    await writeFile(resolved, `${JSON.stringify({ tool: 'agent-plugins-conformance-kit', version, ...result }, null, 2)}\n`);
+    process.stdout.write(`\nwrote ${resolved}\n`);
+  }
+
+  return result.divergences.length > 0 ? 1 : 0;
+}
+
+async function commandProbe(args: Args): Promise<number> {
+  const adapter = requireString(args.flags, 'adapter');
+  const adapterExec = optionalString(args.flags, 'adapter-exec');
+  const timeoutMs = optionalNumber(args.flags, 'timeout', MAX_TIMEOUT_MS);
+  const requireLaunch = args.flags.get('require-launch') === true;
+  const jsonPath = optionalString(args.flags, 'json');
+
+  process.stdout.write(
+    `apconform ${version}  probe  adapter ${relative(process.cwd(), resolve(adapter)) || adapter}\n\n`,
+  );
+
+  const result = await runRuntimeProbe({
+    adapter,
+    ...(adapterExec !== undefined ? { adapterExec } : {}),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    requireLaunch,
+  });
+
+  for (const check of result.checks) {
+    const tag = check.status === 'pass' ? 'PASS' : check.status === 'fail' ? 'FAIL' : 'SKIP';
+    process.stdout.write(`${tag} ${check.ruleId} ${check.detail}\n`);
+  }
+  process.stdout.write(
+    `\nprobe        ${result.passed} pass  ${result.failed} fail  ${result.notObserved} not-observed\n`,
+  );
+
+  if (jsonPath !== undefined) {
+    const resolved = resolve(jsonPath);
+    await writeFile(resolved, `${JSON.stringify({ tool: 'agent-plugins-conformance-kit', version, ...result }, null, 2)}\n`);
+    process.stdout.write(`\nwrote ${resolved}\n`);
+  }
+
+  return result.failed > 0 ? 1 : 0;
+}
+
 export async function main(argv: string[]): Promise<number> {
   const args = parseArgs(argv);
   validateArgs(args);
@@ -487,6 +645,10 @@ export async function main(argv: string[]): Promise<number> {
   switch (args.command) {
     case 'run':
       return commandRun(args);
+    case 'fuzz':
+      return commandFuzz(args);
+    case 'probe':
+      return commandProbe(args);
     case 'list':
       return commandList(args);
     case 'rules':
