@@ -125,7 +125,7 @@ function fixtureShapeError(raw: unknown): string | undefined {
   return undefined;
 }
 
-interface Launch {
+export interface Launch {
   command: string;
   args: string[];
   shell: boolean;
@@ -184,6 +184,7 @@ export function runAdapter(
   launch: Launch,
   pluginDir: string,
   timeoutMs: number,
+  env?: NodeJS.ProcessEnv,
 ): Promise<AdapterResult> {
   return new Promise((resolvePromise, rejectPromise) => {
     if (!isPositiveInteger(timeoutMs, MAX_TIMEOUT_MS)) {
@@ -196,6 +197,7 @@ export function runAdapter(
         shell: launch.shell,
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
+        ...(env !== undefined ? { env } : {}),
       });
     } catch (err) {
       rejectPromise(new AdapterError(`could not start adapter: ${err instanceof Error ? err.message : String(err)}`));
@@ -285,13 +287,13 @@ async function stage(fixture: Fixture): Promise<{ pluginDir: string; cleanup: ()
   }
 }
 
-function isWithin(root: string, path: string, allowRoot = false): boolean {
+export function isWithin(root: string, path: string, allowRoot = false): boolean {
   const rel = relative(root, path);
   return (allowRoot || rel !== '') && rel !== '..' &&
     !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
-async function createLink(target: string, linkPath: string, type: 'file' | 'dir'): Promise<void> {
+export async function createLink(target: string, linkPath: string, type: 'file' | 'dir'): Promise<void> {
   try {
     await symlink(target, linkPath, type);
   } catch (err) {

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 - 2026-12-20
+
+- Add a standalone zero-dependency delta-debugging (`ddmin`) shrinker exported at
+  `agent-plugins-conformance-kit/ddmin` and from the package root (`ddmin`,
+  `ddminObjectKeys`, `ddminPluginTree`).
+- Add `apconform fuzz --seed <n> [--cases <k>] [--adapters <a,b>] [--out <dir>]` for
+  deterministic grammar-guided differential fuzzing across two or more adapters,
+  shrinking any verdict disagreement with `ddmin` into ready-to-commit `fixture.json`
+  reproducers and a `summary.json` report.
+- Add `apconform probe --adapter <path> [--require-launch]` combining an ephemeral
+  loopback HTTP proxy (`127.0.0.1`) with a fake-MCP stdio JSON-RPC 2.0 shim to observe
+  `AP-5.2-NO-SCHEMA-FETCH`, `AP-9.1-SUBPROCESS-VARIABLES`, `AP-9.2-EXPANSION-SCOPE`,
+  `AP-9.2-LITERAL-UNKNOWN-PLACEHOLDER`, `AP-9.2-RESERVED-ENV-NAMES`, and
+  `AP-7.2.1-CWD-DEFAULT-PLUGIN-ROOT`.
+- Close the two MCP runtime observability `partial` rows in `checklist.json` via
+  `apconform probe` and sync checklist wording with the published Agent Plugins
+  conformance checklist.
+
 ## 1.0.3 - 2026-11-03
 
 - Keep Action installation and setup failures fatal in report-only mode, reject runs
