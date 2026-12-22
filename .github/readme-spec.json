@@ -1,0 +1,68 @@
+{
+  "title": "apconform",
+  "repo_slug": "agent-plugins-conformance-kit",
+  "category": "CONFORMANCE / CI",
+  "meta_right": "v1.1.0 · NODE 22+ · MIT",
+  "tagline": "Conformance test suite for Agent Plugins 1.0.0 client loaders with 133 fixtures and a runner.",
+  "schematic": "lint",
+  "status": "ok",
+  "metrics": [
+    ["FIXTURES", "133 on disk"],
+    ["SPEC RULES", "89 verified"],
+    ["RUNTIME", "Node >= 22 (ESM)"],
+    ["BASELINE", "Gate on change"]
+  ],
+  "buttons": [
+    {"label": "INSTALL / NPM", "primary": true},
+    {"label": "QUICK START"},
+    {"label": "RELEASE v1.1.0"}
+  ],
+  "pipeline": [
+    {
+      "title": "Fixture Corpus",
+      "lines": ["133 plugin dirs on disk", "core / disputed / regr."]
+    },
+    {
+      "title": "Adapter",
+      "lines": ["argv[2] plugin path", "JSON load report stdout"]
+    },
+    {
+      "title": "Runner Diff",
+      "lines": ["MUST vs SHOULD checks", "baseline gate on change"],
+      "accent": true
+    },
+    {
+      "title": "Fuzz & Probe",
+      "lines": ["ddmin tree shrinker", "loopback MCP env probe"]
+    },
+    {
+      "title": "Report / CI",
+      "lines": ["JSON + JUnit XML output", "GitHub Action @v1"]
+    }
+  ],
+  "telemetry_chart": {
+    "subtitle": "133 FIXTURES · 89 RULES · SPEC 1.0.0",
+    "rows": [
+      {"label": "Fully asserted fixtures", "pct": 0.932, "value": "124 / 133 (9 partial)", "tone": "forest"},
+      {"label": "pi-agent-plugins 0.1.8", "pct": 0.992, "value": "132 pass · 0 fail", "tone": "forest"},
+      {"label": "@kuralle-agents 0.25.0", "pct": 0.977, "value": "130 pass · 2 fail (Win)", "tone": "accent"},
+      {"label": "naive-adapter (example)", "pct": 0.511, "value": "68 pass · 64 fail", "tone": "neutral"}
+    ]
+  },
+  "demo": {
+    "title": "agent-plugins-conformance-kit · bash",
+    "lines": [
+      {"kind": "cmd", "text": "npx apconform run --adapter adapters/kuralle.mjs --quiet"},
+      {"kind": "dim", "text": "apconform 1.0.0  133 fixtures  adapter adapters/kuralle.mjs"},
+      {"kind": "accent", "text": "FAIL AP-4.1-BOUNDARY-COMPONENT-LOCATION (spec 4.1) loaded.skills contains [alpha]"},
+      {"kind": "accent", "text": "FAIL AP-4.1-BOUNDARY-SKILL (spec 4.1) loaded.skills contains [escaped]"},
+      {"kind": "dim", "text": "SKIP AP-4.1-BOUNDARY-MANIFEST (spec 4.1) symlink refused on Windows"},
+      {"kind": "ok", "text": "core 122 pass · disputed 4 pass · regressions 4 pass"},
+      {"kind": "out", "text": "total         130 pass    2 fail    0 error    1 skipped  3 warnings"}
+    ]
+  },
+  "telemetry": {
+    "github_release": true,
+    "npm": "agent-plugins-conformance-kit"
+  }
+}
