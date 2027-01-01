@@ -1,0 +1,31 @@
+{
+  "ruleId": "AP-7.3.1-HOOKS-COMMAND-SINGLE-TOKEN",
+  "confidence": "core",
+  "spec": "7.3.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "a hook command containing spaces and flags is skipped while valid events load",
+  "rationale": "Hook command must be a single bare executable name or ./ plugin-relative path, not a shell command string.",
+  "quote": "The `command` field MUST contain a single executable token, not a shell command string. It MUST be either a bare executable name or a plugin-relative path beginning with `./`.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": [
+        "SessionStart"
+      ]
+    },
+    "skipped": [
+      {
+        "what": "hooks.json#PreToolUse",
+        "ruleId": "AP-7.3.1-HOOKS-COMMAND-SINGLE-TOKEN"
+      }
+    ],
+    "reported": []
+  }
+}

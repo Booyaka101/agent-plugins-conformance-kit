@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins-conformance-kit",
-  "version": "1.1.0",
-  "description": "Conformance test suite for Agent Plugins 1.0.0 client loaders: a fixture corpus, a runner, and an adapter contract.",
+  "version": "1.2.0",
+  "description": "Conformance test suite for Agent Plugins 1.0.0 and 1.1.0 client loaders: a fixture corpus, a runner, and an adapter contract.",
   "type": "module",
   "license": "MIT",
   "author": "Booyaka101",
@@ -35,6 +35,7 @@
       "default": "./dist/ddmin.js"
     },
     "./rules.json": "./rules.json",
+    "./rules.1.1.0.json": "./rules.1.1.0.json",
     "./report.schema.json": "./report.schema.json"
   },
   "files": [
@@ -43,6 +44,7 @@
     "adapters",
     "examples",
     "rules.json",
+    "rules.1.1.0.json",
     "checklist.json",
     "report.schema.json",
     "action.yml",

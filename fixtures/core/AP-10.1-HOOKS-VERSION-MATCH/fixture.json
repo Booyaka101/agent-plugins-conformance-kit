@@ -1,0 +1,29 @@
+{
+  "ruleId": "AP-10.1-HOOKS-VERSION-MATCH",
+  "confidence": "core",
+  "spec": "10.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "a hooks.json targeting a different version than plugin.json disables hooks only",
+  "rationale": "Cross-component version mismatch between plugin.json (1.1.0) and hooks.json (2.0.0) disables hooks without invalidating skills.",
+  "quote": "When `mcp.json` or `hooks.json` is present, the version in that file's `$schema` value MUST match the version declared by `plugin.json`. A mismatch makes that component's configuration invalid under §7.2.2 or §7.3.2 but does not invalidate other component types.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": []
+    },
+    "skipped": [
+      {
+        "what": "hooks.json",
+        "ruleId": "AP-10.1-HOOKS-VERSION-MATCH"
+      }
+    ],
+    "reported": []
+  }
+}

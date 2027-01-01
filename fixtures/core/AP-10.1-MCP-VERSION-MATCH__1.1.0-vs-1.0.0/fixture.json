@@ -1,0 +1,28 @@
+{
+  "ruleId": "AP-10.1-MCP-VERSION-MATCH",
+  "confidence": "core",
+  "spec": "10.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "an mcp.json targeting 1.0.0 beside a 1.1.0 plugin.json disables MCP only",
+  "rationale": "Both 1.0.0 and 1.1.0 identifiers are valid individually, so only cross-component version alignment catches this mismatch.",
+  "quote": "When `mcp.json` or `hooks.json` is present, the version in that file's `$schema` value MUST match the version declared by `plugin.json`. A mismatch makes that component's configuration invalid under §7.2.2 or §7.3.2 but does not invalidate other component types.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": []
+    },
+    "skipped": [
+      {
+        "what": "mcp.json",
+        "ruleId": "AP-10.1-MCP-VERSION-MATCH"
+      }
+    ],
+    "reported": []
+  }
+}

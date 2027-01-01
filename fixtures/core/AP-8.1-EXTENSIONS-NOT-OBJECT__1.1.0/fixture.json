@@ -1,0 +1,21 @@
+{
+  "ruleId": "AP-8.1-EXTENSIONS-NOT-OBJECT",
+  "confidence": "core",
+  "spec": "8.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "a non-object extensions field is fatal in Agent Plugins 1.1.0",
+  "rationale": "In 1.1.0 only unknown top-level fields are non-fatal; a string extensions field breaks the schema and must reject the plugin.",
+  "quote": "An `extensions` field MUST be an object whose member names are extension namespaces and whose member values are objects.",
+  "observability": "report",
+  "expect": {
+    "rejected": "extensions-not-object",
+    "loaded": {
+      "skills": [],
+      "mcpServers": []
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

@@ -40,7 +40,7 @@
   <a href="#quick-start">Quick Start</a>&nbsp;&middot;&nbsp;<a href="#why-this-exists">Why</a>&nbsp;&middot;&nbsp;<a href="#pipeline">Pipeline</a>&nbsp;&middot;&nbsp;<a href="#telemetry">Telemetry</a>&nbsp;&middot;&nbsp;<a href="#github-action">GitHub Action</a>&nbsp;&middot;&nbsp;<a href="#reference">Reference</a>
 </p>
 
-A conformance test suite for Agent Plugins 1.0.0 **client loaders**. It ships 133 real plugin directories on disk, each paired with the load report a conformant client has to produce for it, plus a runner that diffs your client's answer against the corpus.
+A conformance test suite for Agent Plugins 1.0.0 and 1.1.0 **client loaders**. It ships 133 fixtures for 1.0.0 and 150 fixtures for 1.1.0 (sharing 130 unchanged plugin trees with staged `$schema` rewriting plus 20 dedicated 1.1.0 fixtures), paired with the load report a conformant client has to produce and a runner that diffs your client's answer against the corpus.
 
 **This tests clients, not packages.** If you want to check a plugin you are publishing, use [@hiai-gg/agent-plugins-doctor](https://www.npmjs.com/package/@hiai-gg/agent-plugins-doctor) or [@booyaka/mcp-vet](https://www.npmjs.com/package/@booyaka/mcp-vet). They do the package-side job and this kit deliberately does not.
 
@@ -100,6 +100,7 @@ Then run the suite:
 
 ```sh
 npx apconform run --adapter ./my-adapter.mjs
+npx apconform run --spec 1.1.0 --adapter ./my-110-adapter.mjs
 ```
 
 [`ADAPTERS.md`](./ADAPTERS.md) has the full contract, including the `skipped` path vocabulary and how to use a non-Node adapter.
@@ -301,7 +302,7 @@ A suite that grades everything equally is a suite people turn off. Three distinc
     only: core
 ```
 
-Inputs: `adapter` (required), `only`, `fixture`, `strict-reporting`, `timeout`, `baseline`, `update-baseline`, `json`, `junit`, `version`, `fail-on-error`. Outputs: `report`, `passed`, `failed`. It writes the summary to the job summary and the full result to `apconform-report.json`.
+Inputs: `adapter` (required), `spec` (`1.0.0` or `1.1.0`, default `1.0.0`), `only`, `fixture`, `strict-reporting`, `timeout`, `baseline`, `update-baseline`, `json`, `junit`, `version`, `fail-on-error`. Outputs: `report`, `passed`, `failed`. It writes the summary to the job summary and the full result to `apconform-report.json`.
 
 Set `fail-on-error: false` to report fixture failures and adapter errors without gating while you work through the list. Installation, configuration and incomplete-run failures still fail the step. Adapter, JSON, JUnit and baseline paths can be absolute or relative to the workspace. Temporary installation files and logs are removed after each run.
 
@@ -320,17 +321,18 @@ Set `fail-on-error: false` to report fixture failures and adapter errors without
 apconform run --adapter <path> [options]
 apconform fuzz --seed <n> [--cases <k>] [--adapters <a,b>] [--out <dir>] [options]
 apconform probe --adapter <path> [--require-launch] [--json <file>]
-apconform list [options]
-apconform rules [--json]
-apconform explain <rule-id>
-apconform verify
-apconform show <fixture-id>
+apconform list [--spec <version>] [options]
+apconform rules [--spec <version>] [--json]
+apconform explain <rule-id> [--spec <version>]
+apconform verify [--spec <version>]
+apconform show <fixture-id> [--spec <version>]
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--adapter <path>` | The executable to test. Required for `run` and `probe`. |
 | `--adapter-exec <cmd>` | Launch the adapter with this program instead of guessing from the extension. |
+| `--spec <version>` | Agent Plugins specification version: `1.0.0` or `1.1.0`. Default `1.0.0`. |
 | `--only <groups>` | `core`, `disputed`, `regressions` or `all`. Comma-separated. |
 | `--fixture <substring>` | Run only fixtures whose id contains this text. |
 | `--json <file>` | Write the full machine-readable result here. |
@@ -378,19 +380,22 @@ The standalone zero-dependency shrinker is exported at `agent-plugins-conformanc
 
 #### Spec versions
 
-This kit targets Agent Plugins **1.0.0**, which is the version marked `Published` and the only one whose canonical schema identifiers resolve.
+This kit targets both published Agent Plugins releases: **1.0.0** (the default `--spec 1.0.0`) and **1.1.0** (`--spec 1.1.0`).
 
-A `1.1.0` working draft exists in the spec repository. As of writing it is a version bump and nothing else: the prose is byte-identical apart from version strings and one reworded conformance sentence, both schemas differ only in `$id`, `description` and the `$schema` `const`, and `https://agent-plugins.org/schemas/1.1.0/` still returns 404. 87 of the 89 rules here quote sentences that are unchanged in the draft. The two that are not are `AP-5.2-SCHEMA-CANONICAL-VALUE` and `AP-7.2.1-MCP-SCHEMA-CANONICAL-VALUE`, which embed the version in the canonical identifier and are expected to change.
+- `rules.json` holds the 89 rules for Agent Plugins 1.0.0 (133 fixtures).
+- `rules.1.1.0.json` holds the 99 rules for Agent Plugins 1.1.0 (150 fixtures: 130 shared trees with canonical `$schema` URLs rewritten from `1.0.0` to `1.1.0` at staging time, plus 20 dedicated 1.1.0 fixtures covering the published 1.1.0 `plugin.schema.json`, `mcp.schema.json`, and portable `hooks.schema.json` identifiers, new manifest metadata fields, fatal `extensions` validation, cross-component `$schema` alignment, and root-level `hooks.json` loading and failure isolation).
 
-Supporting a second version is a `--spec` flag over the same corpus rather than a new corpus, so it can wait until 1.1.0 is published and its identifiers resolve.
+`npm run verify:sources` checks both specifications (`spec/1.0.0.md` and `spec/1.1.0.md`) and all five published schemas under `https://agent-plugins.org/schemas/1.0.0/` and `https://agent-plugins.org/schemas/1.1.0/`.
+
+Existing 1.0.0 adapters that omit `loaded.hooks` remain valid. Baselines stamp the selected `specVersion`, and comparing a 1.0.0 baseline against a 1.1.0 run fails fast before invoking any adapter.
 
 #### Limitations
 
 - A load report describes what a client loaded. It cannot see subprocess environments, network access, or expanded placeholder values, so §9 is covered only where a violation changes what loads. The nine partial fixtures say so individually.
 - `AP-5.2-NO-SCHEMA-FETCH` needs the network to be unavailable to bite. Run the suite offline to make it a real assertion.
 - One fixture needs a file symlink and reports `SKIP` on Windows without Developer Mode.
-- The kit targets Agent Plugins 1.0.0 only. It has no compatibility-policy opinion about older or newer versions beyond rejecting identifiers it does not recognize.
-- The corpus tests loading. It does not start MCP servers or execute skills.
+- The kit targets Agent Plugins 1.0.0 and 1.1.0 only. Unknown `--spec` values exit with code 2, and the corpus has no compatibility-policy opinion about older or newer versions beyond rejecting identifiers it does not recognize.
+- The corpus tests loading. It does not start MCP servers, execute skills, or invoke hook handler processes.
 
 </details>
 

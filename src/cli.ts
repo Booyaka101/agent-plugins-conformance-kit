@@ -4,7 +4,14 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { formatPassLine, formatVerdictLines, type Fixture, type Verdict } from './diff.js';
-import { loadRules } from './rules.js';
+import {
+  DEFAULT_SPEC_VERSION,
+  isSpecVersion,
+  loadRules,
+  packageRoot,
+  SUPPORTED_SPEC_VERSIONS,
+  type SpecVersion,
+} from './rules.js';
 import {
   AdapterError,
   CorpusError,
@@ -16,32 +23,39 @@ import {
 } from './runner.js';
 import { verifyCorpus } from './verify.js';
 import { toJUnitXml } from './junit.js';
-import { BaselineError, compareToBaseline, readBaseline, writeBaseline, type Baseline } from './baseline.js';
+import {
+  BaselineError,
+  assertBaselineSpecVersion,
+  compareToBaseline,
+  readBaseline,
+  writeBaseline,
+  type Baseline,
+} from './baseline.js';
 import type { FixtureGroup } from './diff.js';
 import { fuzzAdapters, type AdapterSpec } from './fuzz.js';
 import { isPositiveInteger, MAX_TIMEOUT_MS } from './options.js';
 import { runRuntimeProbe } from './probe.js';
-import { packageRoot } from './rules.js';
 
 const version = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
-const USAGE = `apconform ${version} - Agent Plugins 1.0.0 client conformance suite
+const USAGE = `apconform ${version} - Agent Plugins client conformance suite (spec ${SUPPORTED_SPEC_VERSIONS.join(', ')})
 
 Usage:
   apconform run --adapter <path> [options]
   apconform fuzz --seed <n> [--cases <k>] [--adapters <a,b>] [--out <dir>] [options]
   apconform probe --adapter <path> [--require-launch] [--json <file>]
-  apconform list [--only <groups>] [--fixture <substring>] [--fixtures <dir>]
-  apconform rules [--json]
-  apconform verify [--fixtures <dir>]
-  apconform explain <rule-id>
-  apconform show <fixture-id>
+  apconform list [--spec <version>] [--only <groups>] [--fixture <substring>] [--fixtures <dir>]
+  apconform rules [--spec <version>] [--json]
+  apconform verify [--spec <version>] [--fixtures <dir>]
+  apconform explain <rule-id> [--spec <version>]
+  apconform show <fixture-id> [--spec <version>]
 
 Run options:
   --adapter <path>       Executable that takes a plugin directory as argv[2] and prints
                          a load report to stdout. See ADAPTERS.md.
   --adapter-exec <cmd>   Launch the adapter with this program instead of guessing from
                          the file extension, e.g. --adapter-exec "deno run -A".
+  --spec <version>       Agent Plugins specification version: ${SUPPORTED_SPEC_VERSIONS.join(' or ')}. Default: ${DEFAULT_SPEC_VERSION}.
   --only <groups>        core, disputed, regressions or all. Comma-separated. Default: all.
   --fixture <substring>  Run only fixtures whose id contains this text.
   --json <file>          Write the full machine-readable result to this file.
@@ -142,7 +156,7 @@ function optionalNumber(
 
 class UsageError extends Error {}
 
-const CORPUS_OPTIONS = ['only', 'fixture', 'fixtures'];
+const CORPUS_OPTIONS = ['only', 'fixture', 'fixtures', 'spec'];
 const COMMAND_OPTIONS: Record<string, { values: string[]; switches: string[]; positional?: boolean }> = {
   run: {
     values: [
@@ -159,10 +173,10 @@ const COMMAND_OPTIONS: Record<string, { values: string[]; switches: string[]; po
     switches: ['require-launch'],
   },
   list: { values: CORPUS_OPTIONS, switches: [] },
-  rules: { values: [], switches: ['json'] },
-  verify: { values: ['fixtures'], switches: [] },
-  show: { values: [], switches: [], positional: true },
-  explain: { values: [], switches: [], positional: true },
+  rules: { values: ['spec'], switches: ['json'] },
+  verify: { values: ['fixtures', 'spec'], switches: [] },
+  show: { values: ['spec'], switches: [], positional: true },
+  explain: { values: ['spec'], switches: [], positional: true },
   help: { values: [], switches: [] },
   version: { values: [], switches: [] },
 };
@@ -212,13 +226,23 @@ function parseGroups(flags: Map<string, string | true>): FixtureGroup[] {
   return requested as FixtureGroup[];
 }
 
-async function corpusFor(flags: Map<string, string | true>): Promise<Fixture[]> {
+function parseSpecVersion(flags: Map<string, string | true>): SpecVersion {
+  const raw = optionalString(flags, 'spec');
+  if (raw === undefined) return DEFAULT_SPEC_VERSION;
+  if (!isSpecVersion(raw)) {
+    throw new UsageError(`--spec accepts ${SUPPORTED_SPEC_VERSIONS.join(' or ')}, got "${raw}"`);
+  }
+  return raw;
+}
+
+async function corpusFor(flags: Map<string, string | true>, specVersion: SpecVersion): Promise<Fixture[]> {
   const root = optionalString(flags, 'fixtures');
   const filter = optionalString(flags, 'fixture');
   const fixtures = await loadCorpus({
     ...(root !== undefined ? { root: resolve(root) } : {}),
     groups: parseGroups(flags),
     ...(filter !== undefined ? { filter } : {}),
+    specVersion,
   });
   if (fixtures.length === 0) {
     throw new UsageError(
@@ -231,6 +255,7 @@ async function corpusFor(flags: Map<string, string | true>): Promise<Fixture[]> 
 async function commandRun(args: Args): Promise<number> {
   // Every option is validated before anything is printed or spawned, so a typo in a flag
   // never lands halfway through a run.
+  const specVersion = parseSpecVersion(args.flags);
   const adapter = requireString(args.flags, 'adapter');
   const adapterExec = optionalString(args.flags, 'adapter-exec');
   const timeoutMs = optionalNumber(args.flags, 'timeout', MAX_TIMEOUT_MS);
@@ -253,20 +278,22 @@ async function commandRun(args: Args): Promise<number> {
         `no baseline at ${resolve(baselinePath)}. Create one with --baseline ${baselinePath} --update-baseline.`,
       );
     }
+    assertBaselineSpecVersion(baseline, specVersion);
   }
   const wasFailing = (id: string): boolean => {
     const before = baseline?.fixtures[id];
     return before === 'fail' || before === 'error';
   };
 
-  const fixtures = await corpusFor(args.flags);
+  const fixtures = await corpusFor(args.flags, specVersion);
 
   process.stdout.write(
-    `apconform ${version}  ${fixtures.length} fixtures  adapter ${relative(process.cwd(), resolve(adapter)) || adapter}\n\n`,
+    `apconform ${version}  spec ${specVersion}  ${fixtures.length} fixtures  adapter ${relative(process.cwd(), resolve(adapter)) || adapter}\n\n`,
   );
 
   const result: RunResult = await runSuite(fixtures, {
     adapter,
+    specVersion,
     ...(adapterExec !== undefined ? { adapterExec } : {}),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     ...(concurrency !== undefined ? { concurrency } : {}),
@@ -298,16 +325,16 @@ async function commandRun(args: Args): Promise<number> {
   if (baselinePath !== undefined) {
     const resolved = resolve(baselinePath);
     if (updateBaseline) {
-      await writeBaseline(resolved, loadRules().specVersion, result.verdicts);
+      await writeBaseline(resolved, specVersion, result.verdicts);
       process.stdout.write(`\nwrote baseline ${resolved} (${result.verdicts.length} fixtures)\n`);
       exitCode = 0;
     } else {
-      exitCode = reportAgainstBaseline(result, baseline as Baseline);
+      exitCode = reportAgainstBaseline(result, baseline as Baseline, specVersion);
     }
   }
 
   if (junitPath !== undefined) {
-    const xml = toJUnitXml(result.verdicts, summary, loadRules().specVersion);
+    const xml = toJUnitXml(result.verdicts, summary, specVersion);
     await writeFile(resolve(junitPath), xml);
     process.stdout.write(`
 wrote ${resolve(junitPath)}
@@ -318,7 +345,7 @@ wrote ${resolve(junitPath)}
     const payload = {
       tool: 'agent-plugins-conformance-kit',
       version,
-      specVersion: loadRules().specVersion,
+      specVersion,
       adapter: resolve(adapter),
       summary,
       verdicts: result.verdicts,
@@ -331,8 +358,8 @@ wrote ${resolve(junitPath)}
 }
 
 /** Prints the ratchet view and returns the exit code: only regressions gate. */
-function reportAgainstBaseline(result: RunResult, baseline: Baseline): number {
-  const { regressions, known, fixed, missing } = compareToBaseline(result.verdicts, baseline);
+function reportAgainstBaseline(result: RunResult, baseline: Baseline, specVersion: SpecVersion): number {
+  const { regressions, known, fixed, missing } = compareToBaseline(result.verdicts, baseline, specVersion);
 
   process.stdout.write('\n');
   for (const verdict of regressions) {
@@ -364,7 +391,8 @@ function renderVerdict(verdict: Verdict, known = false): string {
 }
 
 async function commandList(args: Args): Promise<number> {
-  const fixtures = await corpusFor(args.flags);
+  const specVersion = parseSpecVersion(args.flags);
+  const fixtures = await corpusFor(args.flags, specVersion);
   for (const fixture of fixtures) {
     const flag = fixture.observability === 'partial' ? ' [partial]' : '';
     process.stdout.write(`${fixture.id}\n  spec ${fixture.spec}  ${fixture.title}${flag}\n`);
@@ -374,7 +402,7 @@ async function commandList(args: Args): Promise<number> {
 }
 
 function commandRules(args: Args): number {
-  const table = loadRules();
+  const table = loadRules(parseSpecVersion(args.flags));
   if (args.flags.get('json') !== undefined) {
     process.stdout.write(`${JSON.stringify(table, null, 2)}\n`);
     return 0;
@@ -389,7 +417,7 @@ function commandRules(args: Args): number {
 function commandExplain(args: Args): number {
   const id = args.positional[0];
   if (id === undefined) throw new UsageError('explain needs a rule id, e.g. apconform explain AP-7.1-DEPTH');
-  const table = loadRules();
+  const table = loadRules(parseSpecVersion(args.flags));
   const rule = table.rules.find((r) => r.id.toLowerCase() === id.toLowerCase());
   if (!rule) throw new UsageError(`no rule "${id}". Run apconform rules for the list.`);
 
@@ -417,7 +445,8 @@ async function commandShow(args: Args): Promise<number> {
   if (wanted === undefined) {
     throw new UsageError('show needs a fixture id, e.g. apconform show core/AP-7.1-DEPTH');
   }
-  const all = await loadCorpus();
+  const specVersion = parseSpecVersion(args.flags);
+  const all = await loadCorpus({ specVersion });
   const matches = all.filter((f) => f.id.toLowerCase().includes(wanted.toLowerCase()));
   if (matches.length === 0) {
     throw new UsageError(`no fixture matching "${wanted}". Run apconform list for the corpus.`);
@@ -447,7 +476,7 @@ async function commandShow(args: Args): Promise<number> {
     process.stdout.write(`  ${link.path} -> ${link.target}  (${link.type} link, created at run time)\n`);
   }
 
-  for (const name of ['plugin.json', 'mcp.json']) {
+  for (const name of ['plugin.json', 'mcp.json', 'hooks.json']) {
     const path = join(fixture.dir, 'plugin', name);
     if (!existsSync(path) || (await isDirectory(path))) continue;
     process.stdout.write(`\n${name}\n`);
@@ -485,14 +514,16 @@ async function pluginTree(root: string, prefix = ''): Promise<string[]> {
 }
 
 async function commandVerify(args: Args): Promise<number> {
-  const fixtures = await loadCorpus(
-    typeof args.flags.get('fixtures') === 'string'
-      ? { root: resolve(args.flags.get('fixtures') as string) }
-      : {},
-  );
-  const problems = await verifyCorpus(fixtures);
+  const specVersion = parseSpecVersion(args.flags);
+  const table = loadRules(specVersion);
+  const root = optionalString(args.flags, 'fixtures');
+  const fixtures = await loadCorpus({
+    ...(root !== undefined ? { root: resolve(root) } : {}),
+    specVersion,
+  });
+  const problems = await verifyCorpus(fixtures, table);
   if (problems.length === 0) {
-    process.stdout.write(`corpus OK: ${fixtures.length} fixtures, ${loadRules().rules.length} rules\n`);
+    process.stdout.write(`corpus OK: ${fixtures.length} fixtures, ${table.rules.length} rules\n`);
     return 0;
   }
   for (const problem of problems) {

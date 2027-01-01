@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "demo",
+  "displayName": "Demo Plugin",
+  "version": "1.2.0",
+  "description": "Fixture plugin for Agent Plugins 1.1.0.",
+  "author": {
+    "name": "Author Name",
+    "email": "author@example.com",
+    "url": "https://example.com"
+  },
+  "homepage": "https://docs.example.com/plugin",
+  "repository": "https://github.com/example/plugin",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://example.com/privacy",
+  "termsOfServiceUrl": "https://example.com/terms",
+  "keywords": [
+    "conformance",
+    "hooks"
+  ],
+  "extensions": {
+    "com.example.client": {
+      "setting": true
+    }
+  }
+}

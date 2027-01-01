@@ -22,5 +22,8 @@
         "ruleId": "AP-8.1-EXTENSIONS-NOT-OBJECT"
       }
     ]
-  }
+  },
+  "specVersions": [
+    "1.0.0"
+  ]
 }

@@ -1,0 +1,23 @@
+{
+  "ruleId": "AP-5.2-SCHEMA-CANONICAL-VALUE",
+  "confidence": "core",
+  "spec": "5.2",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "the canonical 1.1.0 plugin manifest $schema identifier loads",
+  "rationale": "Positive control verifying the published Agent Plugins 1.1.0 plugin.schema.json identifier is accepted directly.",
+  "quote": "For Agent Plugins 1.1.0, its value MUST be the canonical identifier `https://agent-plugins.org/schemas/1.1.0/plugin.schema.json`.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": []
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

@@ -38,8 +38,14 @@ describe('the fixture corpus', () => {
     },
   );
 
-  it('passes the corpus self-check', async () => {
-    expect(await verifyCorpus(fixtures)).toEqual([]);
+  it('passes the corpus self-check for 1.0.0 and 1.1.0', async () => {
+    expect(await verifyCorpus(fixtures, table)).toEqual([]);
+    const fixtures110 = await loadCorpus({ specVersion: '1.1.0' });
+    const table110 = loadRules('1.1.0');
+    expect(await verifyCorpus(fixtures110, table110)).toEqual([]);
+    expect(fixtures110.some((f) => f.id === 'core/AP-7.3.1-HOOKS-SCHEMA-CANONICAL-VALUE__valid')).toBe(true);
+    expect(fixtures110.some((f) => f.id === 'core/AP-8.1-EXTENSIONS-NOT-OBJECT')).toBe(false);
+    expect(fixtures110.some((f) => f.id === 'core/AP-8.1-EXTENSIONS-NOT-OBJECT__1.1.0')).toBe(true);
   });
 
   it('cites an issue on every regression fixture', () => {

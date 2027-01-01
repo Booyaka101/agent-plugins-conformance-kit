@@ -72,6 +72,15 @@ describe('compareToBaseline', () => {
     const result = compareToBaseline([verdict('core/a', 'skipped')], baseline({ 'core/a': 'fail' }));
     expect(result).toMatchObject({ regressions: [], known: [], fixed: [] });
   });
+
+  it('rejects comparing a baseline from a different spec version', () => {
+    expect(() => compareToBaseline([verdict('core/a', 'pass')], baseline({ 'core/a': 'pass' }), '1.1.0')).toThrow(
+      BaselineError,
+    );
+    expect(() => compareToBaseline([verdict('core/a', 'pass')], baseline({ 'core/a': 'pass' }), '1.1.0')).toThrow(
+      /baseline targets spec "1\.0\.0" but this run targets spec "1\.1\.0"/,
+    );
+  });
 });
 
 describe('baseline files', () => {

@@ -32,6 +32,9 @@ describe('custom corpus input validation', () => {
     { ...fixture, atLeastOne: { skill: ['alpha'] } }, { ...fixture, links: {} },
     { ...fixture, links: [null] }, { ...fixture, links: [{ path: 'x', target: 'y', type: 'unknown' }] },
     { ...fixture, links: [{ path: '', target: 'y', type: 'dir' }] },
+    { ...fixture, specVersions: [] },
+    { ...fixture, specVersions: ['2.0.0'] },
+    { ...fixture, specVersions: '1.1.0' },
   ])('rejects malformed manifest data before launching an adapter: %j', async (data) => {
     await expect(load(data)).rejects.toThrow(CorpusError);
   });

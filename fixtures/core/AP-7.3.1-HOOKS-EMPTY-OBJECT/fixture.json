@@ -1,0 +1,24 @@
+{
+  "ruleId": "AP-7.3.1-HOOKS-EMPTY-OBJECT",
+  "confidence": "core",
+  "spec": "7.3.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "an empty hooks object in hooks.json is valid",
+  "rationale": "Section 7.3.1 explicitly allows an empty hooks object.",
+  "quote": "An empty `hooks` object is valid.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": []
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

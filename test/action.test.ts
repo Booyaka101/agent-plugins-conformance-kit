@@ -83,9 +83,16 @@ describe('the composite Action shell', () => {
       expect(result.args[result.args.indexOf(flag) + 1]).toBe(expected);
       if (input !== 'adapter') expect(existsSync(expected)).toBe(true);
     }
+    expect(result.args[result.args.indexOf('--spec') + 1]).toBe('1.0.0');
     expect(result.args[result.args.indexOf('--fixture') + 1]).toBe(inputs.fixture);
     expect(result.outputs).toContain('passed=2\nfailed=1\n');
     expect(existsSync(result.cwd)).toBe(false);
+  });
+
+  it('forwards explicit spec=1.1.0 to apconform run', async () => {
+    const result = await run({ adapter: 'adapter.mjs', spec: '1.1.0' });
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.args[result.args.indexOf('--spec') + 1]).toBe('1.1.0');
   });
 
   it.each([['true', 1], ['false', 0]])('gates fixture failures with fail-on-error=%s', async (value, code) => {

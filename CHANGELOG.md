@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0 - 2027-01-01
+
+- Add `--spec 1.0.0|1.1.0` (default `1.0.0`) across `apconform run`, `list`, `rules`,
+  `verify`, `show`, `explain`, the library API (`loadRules`, `loadCorpus`, `runSuite`),
+  and the composite GitHub Action (`spec` input). Unknown `--spec` values exit with code 2
+  before running any adapter.
+- Add `rules.1.1.0.json` (99 rules exported at `agent-plugins-conformance-kit/rules.1.1.0.json`)
+  verified verbatim against the published Agent Plugins 1.1.0 specification, including the
+  1.1.0 manifest metadata fields, fatal `extensions` validation, and portable `hooks.json`
+  rules (§4.1, §7.3.1, §7.3.2, §10.1).
+- Parameterize staging for shared fixtures so canonical `$schema` identifiers rewrite from
+  `1.0.0` to `1.1.0` in a temp directory without duplicating unchanged fixtures. Pin the 3
+  `extensions` fixtures whose verdict changed in 1.1.0 to `specVersions: ["1.0.0"]`, and add
+  20 dedicated 1.1.0 fixtures covering canonical 1.1.0 schemas, cross-version alignment,
+  fatal `extensions`, and portable `hooks.json` loading and isolation.
+- Extend `report.schema.json`, `src/report.ts`, `src/diff.ts`, and `src/verify.ts` with
+  optional `loaded.hooks` and `hooks.json` / `hooks.json#<event>` skipped entries while
+  keeping 1.0.0 adapters omitting `loaded.hooks` valid.
+- Stamp the selected `specVersion` into JSON reports, JUnit XML, and baselines, and fail
+  fast when comparing a baseline recorded for a different spec version.
+- Extend `npm run verify:sources` to check both `spec/1.0.0.md` and `spec/1.1.0.md` plus
+  all five live JSON schemas (`1.0.0` plugin/mcp and `1.1.0` plugin/mcp/hooks).
+
 ## 1.1.0 - 2026-12-20
 
 - Add a standalone zero-dependency delta-debugging (`ddmin`) shrinker exported at

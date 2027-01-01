@@ -1,5 +1,5 @@
 name: Agent Plugins conformance
-description: Run the Agent Plugins 1.0.0 conformance suite against your client loader via an adapter script.
+description: Run the Agent Plugins 1.0.0 or 1.1.0 conformance suite against your client loader via an adapter script.
 author: Booyaka101
 branding:
   icon: check-square
@@ -9,6 +9,10 @@ inputs:
   adapter:
     description: Path to the adapter executable. It takes a plugin directory as argv[2] and prints a load report to stdout.
     required: true
+  spec:
+    description: Agent Plugins specification version to test against (1.0.0 or 1.1.0).
+    required: false
+    default: '1.0.0'
   only:
     description: Fixture groups to run - core, disputed, regressions, or all. Comma-separated.
     required: false
@@ -73,6 +77,7 @@ runs:
       shell: bash
       env:
         APCONFORM_ADAPTER: ${{ inputs.adapter }}
+        APCONFORM_SPEC: ${{ inputs.spec }}
         APCONFORM_ONLY: ${{ inputs.only }}
         APCONFORM_FIXTURE: ${{ inputs.fixture }}
         APCONFORM_STRICT: ${{ inputs.strict-reporting }}
@@ -102,6 +107,7 @@ runs:
 
         args=(run --adapter "$adapter_abs" --only "$APCONFORM_ONLY"
               --timeout "$APCONFORM_TIMEOUT" --json "$json_abs")
+        [ -n "$APCONFORM_SPEC" ] && args+=(--spec "$APCONFORM_SPEC")
         [ -n "$APCONFORM_FIXTURE" ] && args+=(--fixture "$APCONFORM_FIXTURE")
         [ "$APCONFORM_STRICT" = "true" ] && args+=(--strict-reporting)
         [ -n "$APCONFORM_JUNIT" ] && args+=(--junit "$(absolute_path "$APCONFORM_JUNIT")")

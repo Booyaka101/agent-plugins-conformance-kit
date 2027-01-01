@@ -1,0 +1,31 @@
+{
+  "ruleId": "AP-7.3.2-HANDLER-ISOLATION",
+  "confidence": "core",
+  "spec": "7.3.2",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "an invalid handler with an unknown field is skipped while valid handlers load",
+  "rationale": "Each hook handler object is closed; an unknown field invalidates only that handler.",
+  "quote": "If an individual handler does not satisfy the requirements in §7.3.1, including command resolution and containment requirements, the client MUST skip that handler and continue loading other handlers and component types.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": [
+        "SessionStart"
+      ]
+    },
+    "skipped": [
+      {
+        "what": "hooks.json#PreToolUse",
+        "ruleId": "AP-7.3.2-HANDLER-ISOLATION"
+      }
+    ],
+    "reported": []
+  }
+}
