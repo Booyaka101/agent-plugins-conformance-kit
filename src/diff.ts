@@ -1,5 +1,5 @@
 import type { LoadReport, ReportedEntry, SkippedEntry } from './report.js';
-import type { Confidence } from './rules.js';
+import type { Confidence, SpecVersion } from './rules.js';
 
 export type FixtureGroup = 'core' | 'disputed' | 'regressions';
 export type Observability = 'report' | 'partial';
@@ -14,7 +14,7 @@ export interface LinkSpec {
 
 export interface FixtureExpectation {
   rejected: string | null;
-  loaded: { skills: string[]; mcpServers: string[] };
+  loaded: { skills: string[]; mcpServers: string[]; hooks?: string[] };
   skipped: SkippedEntry[];
   reported: ReportedEntry[];
 }
@@ -23,6 +23,7 @@ export interface FixtureExpectation {
 export interface NameSets {
   skills?: string[];
   mcpServers?: string[];
+  hooks?: string[];
   /**
    * Rejecting and loading are both conformant, so rejectedness is recorded rather than
    * asserted. Used where the specification can be read two ways and independent
@@ -51,6 +52,8 @@ export interface Fixture {
   issue?: string;
   observability: Observability;
   observabilityNote?: string;
+  /** Spec versions this fixture applies to. Defaults to all supported versions when omitted. */
+  specVersions?: SpecVersion[];
   links?: LinkSpec[];
   expect: FixtureExpectation;
   optional?: NameSets;
@@ -96,6 +99,7 @@ const quote = (value: string | null): string => (value === null ? 'null' : JSON.
 const componentPaths = (names: NameSets | undefined): string[] => [
   ...(names?.skills ?? []).map((name) => `skills/${name}`),
   ...(names?.mcpServers ?? []).map((name) => `mcp.json#${name}`),
+  ...(names?.hooks ?? []).map((name) => `hooks.json#${name}`),
 ];
 const list = (values: Iterable<string>): string => {
   const sorted = [...values].sort();
@@ -103,7 +107,7 @@ const list = (values: Iterable<string>): string => {
 };
 
 function compareNames(
-  channel: 'skills' | 'mcpServers',
+  channel: 'skills' | 'mcpServers' | 'hooks',
   actual: string[],
   fixture: Fixture,
   failures: string[],
@@ -111,7 +115,7 @@ function compareNames(
 ): void {
   const optional = new Set(fixture.optional?.[channel] ?? []);
   const eitherWay = new Set(fixture.atLeastOne?.[channel] ?? []);
-  const expected = fixture.expect.loaded[channel];
+  const expected = fixture.expect.loaded[channel] ?? [];
 
   const required = expected.filter((name) => !optional.has(name) && !eitherWay.has(name));
   const allowed = new Set([...expected, ...optional, ...eitherWay]);
@@ -146,11 +150,13 @@ function compareAtLeastOne(fixture: Fixture, report: LoadReport, failures: strin
   const wanted = [
     ...(fixture.atLeastOne.skills ?? []).map((n) => `skills:${n}`),
     ...(fixture.atLeastOne.mcpServers ?? []).map((n) => `mcpServers:${n}`),
+    ...(fixture.atLeastOne.hooks ?? []).map((n) => `hooks:${n}`),
   ];
   if (wanted.length === 0) return;
   const got = new Set([
     ...report.loaded.skills.map((n) => `skills:${n}`),
     ...report.loaded.mcpServers.map((n) => `mcpServers:${n}`),
+    ...(report.loaded.hooks ?? []).map((n) => `hooks:${n}`),
   ]);
   if (!wanted.some((name) => got.has(name))) {
     failures.push(`expected at least one of ${list(wanted)} to load, got none`);
@@ -283,15 +289,18 @@ export function diffReport(fixture: Fixture, report: LoadReport, options: DiffOp
   if (didReject) {
     // A rejection is only conformant if it took the components with it, whether the
     // rejection itself was required or merely permitted.
-    if (report.loaded.skills.length > 0 || report.loaded.mcpServers.length > 0) {
+    const hooks = report.loaded.hooks ?? [];
+    if (report.loaded.skills.length > 0 || report.loaded.mcpServers.length > 0 || hooks.length > 0) {
+      const hookPart = hooks.length > 0 ? ` hooks=${list(hooks)}` : '';
       failures.push(
-        `expected a rejected plugin to load nothing, got skills=${list(report.loaded.skills)} mcpServers=${list(report.loaded.mcpServers)}`,
+        `expected a rejected plugin to load nothing, got skills=${list(report.loaded.skills)} mcpServers=${list(report.loaded.mcpServers)}${hookPart}`,
       );
     }
   } else if (!shouldReject || rejectionIsOpen) {
     // Where rejecting is optional, `expect` describes the loading outcome.
     compareNames('skills', report.loaded.skills, fixture, failures, notes);
     compareNames('mcpServers', report.loaded.mcpServers, fixture, failures, notes);
+    compareNames('hooks', report.loaded.hooks ?? [], fixture, failures, notes);
     compareAtLeastOne(fixture, report, failures);
     compareReported(fixture, report, failures, warnings, notes);
     compareSkipped(fixture, report, options.strictReporting === true, failures, warnings);

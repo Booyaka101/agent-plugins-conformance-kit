@@ -1,0 +1,25 @@
+{
+  "ruleId": "AP-7.2.1-MCP-SCHEMA-CANONICAL-VALUE",
+  "confidence": "core",
+  "spec": "7.2.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "the canonical 1.1.0 mcp.json $schema identifier loads with server extensions",
+  "rationale": "Positive control verifying the published 1.1.0 mcp.schema.json identifier and per-server extensions load cleanly.",
+  "quote": "For Agent Plugins 1.1.0, its value MUST be the canonical identifier `https://agent-plugins.org/schemas/1.1.0/mcp.schema.json`.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [
+        "api"
+      ]
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

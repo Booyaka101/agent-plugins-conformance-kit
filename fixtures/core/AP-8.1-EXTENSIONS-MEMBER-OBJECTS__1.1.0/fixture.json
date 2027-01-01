@@ -1,0 +1,21 @@
+{
+  "ruleId": "AP-8.1-EXTENSIONS-MEMBER-OBJECTS",
+  "confidence": "core",
+  "spec": "8.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "a non-object extensions namespace value is fatal in Agent Plugins 1.1.0",
+  "rationale": "In 1.1.0 section 8.1 and section 5.2 make non-object namespace values in plugin.json extensions unambiguously fatal.",
+  "quote": "An `extensions` field MUST be an object whose member names are extension namespaces and whose member values are objects.",
+  "observability": "report",
+  "expect": {
+    "rejected": "extensions-member-not-object",
+    "loaded": {
+      "skills": [],
+      "mcpServers": []
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

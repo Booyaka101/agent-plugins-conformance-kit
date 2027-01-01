@@ -1,0 +1,29 @@
+{
+  "ruleId": "AP-7.3.1-HOOKS-SCHEMA-CANONICAL-VALUE",
+  "confidence": "core",
+  "spec": "7.3.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "a non-canonical hooks.json $schema identifier disables hooks only",
+  "rationale": "Using http:// instead of https:// is not the canonical 1.1.0 hooks schema identifier, so hooks are disabled while skills still load.",
+  "quote": "For Agent Plugins 1.1.0, its value MUST be the canonical identifier `https://agent-plugins.org/schemas/1.1.0/hooks.schema.json`.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": []
+    },
+    "skipped": [
+      {
+        "what": "hooks.json",
+        "ruleId": "AP-7.3.1-HOOKS-SCHEMA-CANONICAL-VALUE"
+      }
+    ],
+    "reported": []
+  }
+}

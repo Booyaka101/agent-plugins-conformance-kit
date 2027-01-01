@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { loadRules } from '../src/rules.js';
+import { loadRules, SUPPORTED_SPEC_VERSIONS } from '../src/rules.js';
 import { fetchSpec, specSections } from './helpers/spec.js';
 
-const table = loadRules();
+describe.each(SUPPORTED_SPEC_VERSIONS)('rules for Agent Plugins %s', (specVersion) => {
+  const table = loadRules(specVersion);
 
-describe('rules.json', () => {
-  it('targets Agent Plugins 1.0.0 from the canonical source', () => {
-    expect(table.specVersion).toBe('1.0.0');
+  it(`targets Agent Plugins ${specVersion} from the canonical source`, () => {
+    expect(table.specVersion).toBe(specVersion);
     expect(table.specSource).toBe(
-      'https://raw.githubusercontent.com/agentplugins/agent-plugins-spec/main/spec/1.0.0.md',
+      `https://raw.githubusercontent.com/agentplugins/agent-plugins-spec/main/spec/${specVersion}.md`,
     );
   });
 
@@ -41,17 +41,15 @@ describe('rules.json', () => {
       expect(covered, `no rule cites section ${top}`).toContain(top);
     }
   });
-});
 
-describe('rules.json against the published specification', () => {
   it('quotes every rule byte-identically and cites a real section', async () => {
-    const spec = await fetchSpec();
+    const spec = await fetchSpec(specVersion);
     const sections = specSections(spec);
     const problems: string[] = [];
 
     for (const rule of table.rules) {
       if (!spec.includes(rule.quote)) {
-        problems.push(`${rule.id}: quote is not a verbatim substring of spec/1.0.0.md`);
+        problems.push(`${rule.id}: quote is not a verbatim substring of spec/${specVersion}.md`);
       }
       if (!sections.has(rule.section)) {
         problems.push(`${rule.id}: section ${rule.section} does not appear in the specification`);

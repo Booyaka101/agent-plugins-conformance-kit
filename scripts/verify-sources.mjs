@@ -11,7 +11,10 @@ import { readFileSync } from 'node:fs';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'));
 
-const rules = read('rules.json');
+const ruleTables = [
+  { file: 'rules.json', expectedVersion: '1.0.0' },
+  { file: 'rules.1.1.0.json', expectedVersion: '1.1.0' },
+].map(({ file, expectedVersion }) => ({ file, expectedVersion, table: read(file) }));
 const checklist = read('checklist.json');
 
 const problems = [];
@@ -49,31 +52,46 @@ function textOf(html) {
 // catches any wording change while ignoring where the author put a <code> span.
 const squash = (text) => text.replace(/\s+/g, '');
 
-// --- the specification ------------------------------------------------------
-try {
-  const spec = await get(rules.specSource);
-  let drifted = 0;
-  const sections = new Set(
-    [...spec.matchAll(/^#{2,5} (\d+(?:\.\d+)*)[.\s]/gm)].map((match) => match[1]),
-  );
-  for (const rule of rules.rules) {
-    if (!spec.includes(rule.quote)) {
-      fail(`${rule.id}: quote is no longer a verbatim substring of the specification`);
-      drifted++;
-    }
-    if (!sections.has(rule.section)) {
-      fail(`${rule.id}: section ${rule.section} no longer appears in the specification`);
-    }
+// --- the specifications -----------------------------------------------------
+for (const { file, expectedVersion, table } of ruleTables) {
+  if (table.specVersion !== expectedVersion) {
+    fail(`${file}: specVersion is ${JSON.stringify(table.specVersion)}, expected ${JSON.stringify(expectedVersion)}`);
   }
-  notes.push(`specification: ${rules.rules.length - drifted}/${rules.rules.length} quotes verbatim`);
-} catch (err) {
-  fail(`could not read ${rules.specSource}: ${err.message}`);
+  try {
+    const spec = await get(table.specSource);
+    let drifted = 0;
+    const sections = new Set(
+      [...spec.matchAll(/^#{2,5} (\d+(?:\.\d+)*)[.\s]/gm)].map((match) => match[1]),
+    );
+    for (const rule of table.rules) {
+      if (!spec.includes(rule.quote)) {
+        fail(`${file} ${rule.id}: quote is no longer a verbatim substring of the specification`);
+        drifted++;
+      }
+      if (!sections.has(rule.section)) {
+        fail(`${file} ${rule.id}: section ${rule.section} no longer appears in the specification`);
+      }
+    }
+    notes.push(`specification ${table.specVersion}: ${table.rules.length - drifted}/${table.rules.length} quotes verbatim`);
+  } catch (err) {
+    fail(`could not read ${table.specSource}: ${err.message}`);
+  }
 }
 
 // --- Agent Skills -----------------------------------------------------------
-const skillRules = rules.rules.filter((rule) => rule.agentSkills);
+const seenSkillQuotes = new Set();
+const skillRules = ruleTables.flatMap(({ table }) =>
+  table.rules.filter((rule) => {
+    if (!rule.agentSkills) return false;
+    const key = `${rule.id}:${rule.agentSkills.quote}`;
+    if (seenSkillQuotes.has(key)) return false;
+    seenSkillQuotes.add(key);
+    return true;
+  }),
+);
+const agentSkillsSource = ruleTables[0].table.agentSkillsSource;
 try {
-  const text = squash(textOf(await get(rules.agentSkillsSource)));
+  const text = squash(textOf(await get(agentSkillsSource)));
   let drifted = 0;
   for (const rule of skillRules) {
     if (!text.includes(squash(rule.agentSkills.quote))) {
@@ -83,7 +101,7 @@ try {
   }
   notes.push(`agent skills: ${skillRules.length - drifted}/${skillRules.length} constraints present`);
 } catch (err) {
-  fail(`could not read ${rules.agentSkillsSource}: ${err.message}`);
+  fail(`could not read ${agentSkillsSource}: ${err.message}`);
 }
 
 // --- the non-normative client checklist -------------------------------------
@@ -102,30 +120,77 @@ try {
   fail(`could not read ${checklist.source}: ${err.message}`);
 }
 
-// --- the two JSON schemas ---------------------------------------------------
+// --- the JSON schemas (1.0.0 and 1.1.0) -------------------------------------
+const checkPluginSchema = (expectedId, extraProps = []) => (schema) => {
+  if (schema.additionalProperties !== false) return 'additionalProperties is no longer false';
+  if (schema.properties?.$schema?.const !== expectedId) {
+    return `$schema const is ${JSON.stringify(schema.properties?.$schema?.const)}, expected ${JSON.stringify(expectedId)}`;
+  }
+  if (JSON.stringify(schema.required) !== JSON.stringify(['$schema', 'name'])) {
+    return `required is ${JSON.stringify(schema.required)}, expected ["$schema","name"]`;
+  }
+  for (const prop of extraProps) {
+    if (!(prop in (schema.properties ?? {}))) return `properties no longer defines ${prop}`;
+  }
+  return null;
+};
+
+const checkMcpSchema = (expectedId, extraDefs = []) => (schema) => {
+  if (schema.properties?.$schema?.const !== expectedId) {
+    return `$schema const is ${JSON.stringify(schema.properties?.$schema?.const)}, expected ${JSON.stringify(expectedId)}`;
+  }
+  if (JSON.stringify(schema.required) !== JSON.stringify(['$schema', 'mcpServers'])) {
+    return `required is ${JSON.stringify(schema.required)}, expected ["$schema","mcpServers"]`;
+  }
+  const variants = Object.keys(schema.$defs ?? {});
+  for (const name of ['stdioServer', 'streamableHttpServer', 'sseServer', ...extraDefs]) {
+    if (!variants.includes(name)) return `$defs no longer defines ${name}`;
+  }
+  return null;
+};
+
+const checkHooksSchema = (expectedId) => (schema) => {
+  if (schema.additionalProperties !== false) return 'additionalProperties is no longer false';
+  if (schema.properties?.$schema?.const !== expectedId) {
+    return `$schema const is ${JSON.stringify(schema.properties?.$schema?.const)}, expected ${JSON.stringify(expectedId)}`;
+  }
+  if (JSON.stringify(schema.required) !== JSON.stringify(['$schema', 'hooks'])) {
+    return `required is ${JSON.stringify(schema.required)}, expected ["$schema","hooks"]`;
+  }
+  const events = Object.keys(schema.properties?.hooks?.properties ?? {});
+  for (const name of ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop']) {
+    if (!events.includes(name)) return `hooks.properties no longer defines ${name}`;
+  }
+  for (const def of ['handlers', 'handler']) {
+    if (!(def in (schema.$defs ?? {}))) return `$defs no longer defines ${def}`;
+  }
+  return null;
+};
+
 const SCHEMAS = [
   {
     url: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
-    check(schema) {
-      if (schema.additionalProperties !== false) return 'additionalProperties is no longer false';
-      if (JSON.stringify(schema.required) !== JSON.stringify(['$schema', 'name'])) {
-        return `required is ${JSON.stringify(schema.required)}, expected ["$schema","name"]`;
-      }
-      return null;
-    },
+    check: checkPluginSchema('https://agent-plugins.org/schemas/1.0.0/plugin.schema.json'),
   },
   {
     url: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
-    check(schema) {
-      if (JSON.stringify(schema.required) !== JSON.stringify(['$schema', 'mcpServers'])) {
-        return `required is ${JSON.stringify(schema.required)}, expected ["$schema","mcpServers"]`;
-      }
-      const variants = Object.keys(schema.$defs ?? {});
-      for (const name of ['stdioServer', 'streamableHttpServer', 'sseServer']) {
-        if (!variants.includes(name)) return `$defs no longer defines ${name}`;
-      }
-      return null;
-    },
+    check: checkMcpSchema('https://agent-plugins.org/schemas/1.0.0/mcp.schema.json'),
+  },
+  {
+    url: 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json',
+    check: checkPluginSchema('https://agent-plugins.org/schemas/1.1.0/plugin.schema.json', [
+      'displayName',
+      'privacyPolicyUrl',
+      'termsOfServiceUrl',
+    ]),
+  },
+  {
+    url: 'https://agent-plugins.org/schemas/1.1.0/mcp.schema.json',
+    check: checkMcpSchema('https://agent-plugins.org/schemas/1.1.0/mcp.schema.json', ['extensions']),
+  },
+  {
+    url: 'https://agent-plugins.org/schemas/1.1.0/hooks.schema.json',
+    check: checkHooksSchema('https://agent-plugins.org/schemas/1.1.0/hooks.schema.json'),
   },
 ];
 
@@ -134,7 +199,10 @@ for (const { url, check } of SCHEMAS) {
     const schema = JSON.parse(await get(url));
     const problem = check(schema);
     if (problem) fail(`${url}: ${problem}`);
-    else notes.push(`schema: ${url.split('/').pop()} unchanged in the ways fixtures rely on`);
+    else {
+      const label = url.split('/').slice(-2).join('/');
+      notes.push(`schema: ${label} unchanged in the ways fixtures rely on`);
+    }
   } catch (err) {
     fail(`could not read ${url}: ${err.message}`);
   }

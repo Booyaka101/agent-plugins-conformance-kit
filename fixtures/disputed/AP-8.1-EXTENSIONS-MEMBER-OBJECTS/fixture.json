@@ -23,5 +23,8 @@
     "reported": [
       "extensions"
     ]
-  }
+  },
+  "specVersions": [
+    "1.0.0"
+  ]
 }

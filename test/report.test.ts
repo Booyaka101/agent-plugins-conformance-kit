@@ -89,6 +89,26 @@ describe('validateLoadReport', () => {
     });
   });
 
+  it('accepts optional loaded.hooks string array and rejects invalid shapes', () => {
+    const ok = validateLoadReport({
+      rejected: null,
+      loaded: { skills: [], mcpServers: [], hooks: ['SessionStart', 'PreToolUse'] },
+    });
+    expect(ok).toEqual({
+      ok: true,
+      report: {
+        rejected: null,
+        loaded: { skills: [], mcpServers: [], hooks: ['SessionStart', 'PreToolUse'] },
+        skipped: [],
+        reported: [],
+      },
+    });
+    const badType = validateLoadReport({ rejected: null, loaded: { skills: [], mcpServers: [], hooks: 'SessionStart' } });
+    expect(badType.ok === false && badType.error).toContain('loaded.hooks must be an array of strings');
+    const badItem = validateLoadReport({ rejected: null, loaded: { skills: [], mcpServers: [], hooks: [1] } });
+    expect(badItem.ok === false && badItem.error).toContain('loaded.hooks[0] must be a string');
+  });
+
   it('collects every problem rather than stopping at the first', () => {
     const result = validateLoadReport({ rejected: 7, loaded: { skills: 1, mcpServers: 2 } });
     expect(result.ok === false && result.error.split('; ')).toHaveLength(3);

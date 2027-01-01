@@ -1,0 +1,30 @@
+{
+  "ruleId": "AP-7.3.1-HOOKS-SCHEMA-CANONICAL-VALUE",
+  "confidence": "core",
+  "spec": "7.3.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "a valid 1.1.0 hooks.json loads all five portable lifecycle events",
+  "rationale": "Positive control covering SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, and Stop with the canonical 1.1.0 hooks schema identifier.",
+  "quote": "For Agent Plugins 1.1.0, its value MUST be the canonical identifier `https://agent-plugins.org/schemas/1.1.0/hooks.schema.json`.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop"
+      ]
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

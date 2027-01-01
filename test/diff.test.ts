@@ -104,6 +104,37 @@ describe('loaded names', () => {
     const verdict = diffReport(f, report({ loaded: { skills: ['api'], mcpServers: ['alpha'] } }));
     expect(verdict.failures).toHaveLength(4);
   });
+
+  it('compares optional loaded.hooks order-insensitively and ignores omission on 1.0.0 fixtures', () => {
+    const f10 = fixture({
+      expect: { rejected: null, loaded: { skills: ['alpha'], mcpServers: [] }, skipped: [], reported: [] },
+    });
+    expect(diffReport(f10, report({ loaded: { skills: ['alpha'], mcpServers: [] } })).status).toBe('pass');
+
+    const f11 = fixture({
+      expect: {
+        rejected: null,
+        loaded: { skills: [], mcpServers: [], hooks: ['SessionStart', 'PreToolUse'] },
+        skipped: [],
+        reported: [],
+      },
+    });
+    expect(diffReport(f11, report({ loaded: { skills: [], mcpServers: [], hooks: ['PreToolUse', 'SessionStart'] } })).status).toBe('pass');
+    expect(diffReport(f11, report({ loaded: { skills: [], mcpServers: [] } })).failures).toEqual([
+      'expected loaded.hooks to contain [PreToolUse, SessionStart], got []',
+    ]);
+    expect(diffReport(f11, report({ loaded: { skills: [], mcpServers: [], hooks: ['SessionStart', 'PreToolUse', 'Stop'] } })).failures).toEqual([
+      'expected loaded.hooks not to contain [Stop], got [PreToolUse, SessionStart, Stop]',
+    ]);
+  });
+
+  it('fails a rejected plugin that still loaded hooks', () => {
+    const f = fixture({
+      expect: { rejected: 'invalid-json', loaded: { skills: [], mcpServers: [] }, skipped: [], reported: [] },
+    });
+    const verdict = diffReport(f, report({ rejected: 'invalid-json', loaded: { skills: [], mcpServers: [], hooks: ['SessionStart'] } }));
+    expect(verdict.failures[0]).toContain('hooks=[SessionStart]');
+  });
 });
 
 describe('optional components', () => {

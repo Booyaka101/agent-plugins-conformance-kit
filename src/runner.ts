@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { cp, mkdtemp, readdir, readFile, realpath, rm, symlink, stat } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, realpath, rm, symlink, stat, writeFile } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -15,12 +15,21 @@ import {
   type Summary,
   type Verdict,
 } from './diff.js';
-import { loadRules, packageRoot, ruleIndex } from './rules.js';
+import {
+  DEFAULT_SPEC_VERSION,
+  isSpecVersion,
+  loadRules,
+  packageRoot,
+  ruleIndex,
+  SUPPORTED_SPEC_VERSIONS,
+  type SpecVersion,
+} from './rules.js';
 
 export const GROUPS: FixtureGroup[] = ['core', 'disputed', 'regressions'];
 
 /** Per-stream cap on what an adapter may print before the runner gives up on it. */
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
+const VERSIONED_SCHEMA_FILES = ['plugin.json', 'mcp.json', '.mcp.json'] as const;
 
 export interface CorpusOptions {
   /** Fixture root. Defaults to the `fixtures/` directory shipped with the package. */
@@ -28,6 +37,8 @@ export interface CorpusOptions {
   groups?: FixtureGroup[];
   /** Case-insensitive substring match against the fixture id. */
   filter?: string;
+  /** Target specification version. Defaults to `1.0.0`. */
+  specVersion?: SpecVersion;
 }
 
 export class CorpusError extends Error {}
@@ -37,12 +48,23 @@ export function fixtureRoot(root?: string): string {
   return resolve(root ?? join(packageRoot, 'fixtures'));
 }
 
+function assertSpecVersion(specVersion: SpecVersion): void {
+  if (!isSpecVersion(specVersion)) {
+    throw new CorpusError(
+      `unsupported spec version "${specVersion}" (expected ${SUPPORTED_SPEC_VERSIONS.join(' or ')})`,
+    );
+  }
+}
+
 export async function loadCorpus(options: CorpusOptions = {}): Promise<Fixture[]> {
   const root = fixtureRoot(options.root);
   if (!(await isDirectory(root))) {
     throw new CorpusError(`fixture directory not found: ${root}`);
   }
-  const rules = ruleIndex(loadRules());
+  const specVersion = options.specVersion ?? DEFAULT_SPEC_VERSION;
+  assertSpecVersion(specVersion);
+  const rules = ruleIndex(loadRules(specVersion));
+  const baseRules = specVersion === DEFAULT_SPEC_VERSION ? rules : ruleIndex(loadRules(DEFAULT_SPEC_VERSION));
   const groups = options.groups ?? GROUPS;
   const fixtures: Fixture[] = [];
 
@@ -68,6 +90,8 @@ export async function loadCorpus(options: CorpusOptions = {}): Promise<Fixture[]
       const shapeError = fixtureShapeError(raw);
       if (shapeError) throw new CorpusError(`${group}/${entry.name}/fixture.json ${shapeError}`);
       const fixture = raw as Omit<Fixture, 'id' | 'group' | 'dir'>;
+      const versions = fixture.specVersions ?? SUPPORTED_SPEC_VERSIONS;
+      if (!versions.includes(specVersion)) continue;
       const rule = rules.get(fixture.ruleId);
       if (!rule) {
         throw new CorpusError(`${group}/${entry.name} names unknown rule ${fixture.ruleId}`);
@@ -81,7 +105,22 @@ export async function loadCorpus(options: CorpusOptions = {}): Promise<Fixture[]
           `${group}/${entry.name}/fixture.json "expect" is not a load report: ${shape.error}`,
         );
       }
-      fixtures.push({ ...fixture, expect: shape.report, id: `${group}/${entry.name}`, group, dir });
+      // Shared fixtures store the 1.0.0 quote on disk; project the selected spec's
+      // wording only when the on-disk quote matches 1.0.0 verbatim so corruption still fails.
+      const baseRule = baseRules.get(fixture.ruleId);
+      const projectFromSpec =
+        specVersion !== DEFAULT_SPEC_VERSION &&
+        versions.includes(DEFAULT_SPEC_VERSION) &&
+        baseRule !== undefined &&
+        fixture.quote === baseRule.quote;
+      fixtures.push({
+        ...fixture,
+        ...(projectFromSpec ? { spec: rule.section, quote: rule.quote } : {}),
+        expect: shape.report,
+        id: `${group}/${entry.name}`,
+        group,
+        dir,
+      });
     }
   }
 
@@ -100,6 +139,16 @@ function fixtureShapeError(raw: unknown): string | undefined {
   }
   if (!['core', 'disputed'].includes(value['confidence'] as string)) return 'has invalid confidence';
   if (!['report', 'partial'].includes(value['observability'] as string)) return 'has invalid observability';
+  const specVersions = value['specVersions'];
+  if (specVersions !== undefined) {
+    if (
+      !Array.isArray(specVersions) ||
+      specVersions.length === 0 ||
+      !specVersions.every((item) => typeof item === 'string' && isSpecVersion(item))
+    ) {
+      return `"specVersions" must be a non-empty array of supported versions (${SUPPORTED_SPEC_VERSIONS.join(', ')})`;
+    }
+  }
   for (const field of ['optional', 'atLeastOne']) {
     const sets = value[field];
     if (sets === undefined) continue;
@@ -107,7 +156,7 @@ function fixtureShapeError(raw: unknown): string | undefined {
     for (const [name, members] of Object.entries(sets)) {
       if (name === 'rejected') {
         if (typeof members !== 'boolean') return `"${field}.rejected" must be a boolean`;
-      } else if (!['skills', 'mcpServers', 'reported'].includes(name) ||
+      } else if (!['skills', 'mcpServers', 'hooks', 'reported'].includes(name) ||
           !Array.isArray(members) || !members.every((item) => typeof item === 'string')) {
         return `"${field}.${name}" must name a supported array of strings`;
       }
@@ -250,13 +299,27 @@ export function runAdapter(
   });
 }
 
+function needsSchemaRewrite(fixture: Fixture, specVersion: SpecVersion): boolean {
+  if (specVersion === DEFAULT_SPEC_VERSION) return false;
+  const versions = fixture.specVersions ?? SUPPORTED_SPEC_VERSIONS;
+  if (!versions.includes(DEFAULT_SPEC_VERSION)) return false;
+  return VERSIONED_SCHEMA_FILES.some((name) => {
+    const path = join(fixture.dir, 'plugin', name);
+    return existsSync(path) && statSync(path).isFile();
+  });
+}
+
 /**
- * Materializes a fixture that needs symlinks into a temp directory, because a link
- * escaping the plugin root cannot be committed to git or packed into a tarball.
- * Returns the plugin directory to hand the adapter and a cleanup function.
+ * Materializes a fixture that needs symlinks or version-parameterized `$schema` rewrites
+ * into a temp directory, so escaping links and rewritten manifests never mutate the corpus.
  */
-async function stage(fixture: Fixture): Promise<{ pluginDir: string; cleanup: () => Promise<void> }> {
-  if (!fixture.links || fixture.links.length === 0) {
+async function stage(
+  fixture: Fixture,
+  specVersion: SpecVersion,
+): Promise<{ pluginDir: string; cleanup: () => Promise<void> }> {
+  const hasLinks = (fixture.links?.length ?? 0) > 0;
+  const rewriteSchema = needsSchemaRewrite(fixture, specVersion);
+  if (!hasLinks && !rewriteSchema) {
     return { pluginDir: join(fixture.dir, 'plugin'), cleanup: async () => {} };
   }
   const base = await mkdtemp(join(tmpdir(), 'apconform-'));
@@ -270,7 +333,7 @@ async function stage(fixture: Fixture): Promise<{ pluginDir: string; cleanup: ()
     // matches an unstaged fixture exactly.
     await cp(join(fixture.dir, 'fixture.json'), join(base, 'fixture.json'));
     const pluginRoot = await realpath(join(base, 'plugin'));
-    for (const link of fixture.links) {
+    for (const link of fixture.links ?? []) {
       const linkPath = resolve(pluginRoot, link.path);
       // Check the parent on disk too: an earlier link can redirect a later removal.
       if (!isWithin(pluginRoot, linkPath) ||
@@ -279,6 +342,18 @@ async function stage(fixture: Fixture): Promise<{ pluginDir: string; cleanup: ()
       }
       await rm(linkPath, { recursive: true, force: true });
       await createLink(link.target, linkPath, link.type);
+    }
+    if (rewriteSchema) {
+      for (const name of VERSIONED_SCHEMA_FILES) {
+        const target = join(pluginRoot, name);
+        if (!existsSync(target) || (await isDirectory(target))) continue;
+        if (!isWithin(pluginRoot, await realpath(target))) continue;
+        const text = await readFile(target, 'utf8');
+        const needle = `agent-plugins.org/schemas/${DEFAULT_SPEC_VERSION}/`;
+        if (text.includes(needle)) {
+          await writeFile(target, text.replaceAll(needle, `agent-plugins.org/schemas/${specVersion}/`));
+        }
+      }
     }
     return { pluginDir: join(base, 'plugin'), cleanup };
   } catch (err) {
@@ -313,6 +388,7 @@ export interface RunOptions extends DiffOptions {
   adapterExec?: string;
   timeoutMs?: number;
   concurrency?: number;
+  specVersion?: SpecVersion;
   onVerdict?: (verdict: Verdict) => void;
 }
 
@@ -341,7 +417,7 @@ export async function runFixture(
 
   let staged;
   try {
-    staged = await stage(fixture);
+    staged = await stage(fixture, options.specVersion ?? DEFAULT_SPEC_VERSION);
   } catch (err) {
     if (err instanceof CorpusError) throw err;
     const code = (err as NodeJS.ErrnoException).code;
@@ -406,6 +482,7 @@ export async function runFixture(
 }
 
 export async function runSuite(fixtures: Fixture[], options: RunOptions): Promise<RunResult> {
+  if (options.specVersion !== undefined) assertSpecVersion(options.specVersion);
   if (options.concurrency !== undefined && !isPositiveInteger(options.concurrency)) {
     throw new AdapterError('concurrency must be a positive safe integer');
   }

@@ -1,0 +1,23 @@
+{
+  "ruleId": "AP-5.2-CLOSED-SCHEMA",
+  "confidence": "core",
+  "spec": "5.2",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "every permitted 1.1.0 top-level manifest field is accepted together",
+  "rationale": "Agent Plugins 1.1.0 adds displayName, privacyPolicyUrl, and termsOfServiceUrl to the closed manifest schema.",
+  "quote": "Its schema is closed: the only permitted top-level fields are `$schema`, `name`, `displayName`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `privacyPolicyUrl`, `termsOfServiceUrl`, `keywords`, and `extensions`.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": []
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

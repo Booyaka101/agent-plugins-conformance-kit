@@ -82,8 +82,9 @@ export async function verifyCorpus(
   }
 
   const covered = new Set(fixtures.map((f) => f.ruleId));
+  const tableName = table.specVersion === '1.0.0' ? 'rules.json' : `rules.${table.specVersion}.json`;
   for (const rule of table.rules) {
-    if (!covered.has(rule.id)) add('rules.json', `rule ${rule.id} has no fixture`);
+    if (!covered.has(rule.id)) add(tableName, `rule ${rule.id} has no fixture`);
   }
 
   return problems;
@@ -114,7 +115,7 @@ async function checkAgainstDisk(
     }
   }
 
-  const declaredServers = await mcpServerNames(join(plugin, 'mcp.json'));
+  const declaredServers = await jsonSectionKeys(join(plugin, 'mcp.json'), 'mcpServers');
   const wantedServers = [...fixture.expect.loaded.mcpServers, ...(fixture.optional?.mcpServers ?? [])];
   if (declaredServers !== null) {
     for (const name of wantedServers) {
@@ -126,9 +127,21 @@ async function checkAgainstDisk(
     add(fixture.id, `expects MCP servers ${wantedServers.join(', ')} but mcp.json is absent or unparseable`);
   }
 
+  const declaredHooks = await jsonSectionKeys(join(plugin, 'hooks.json'), 'hooks');
+  const wantedHooks = [...(fixture.expect.loaded.hooks ?? []), ...(fixture.optional?.hooks ?? [])];
+  if (declaredHooks !== null) {
+    for (const name of wantedHooks) {
+      if (!declaredHooks.has(name)) {
+        add(fixture.id, `expects hook event "${name}" but hooks.json does not declare it`);
+      }
+    }
+  } else if (wantedHooks.length > 0 && !linked.has('hooks.json')) {
+    add(fixture.id, `expects hook events ${wantedHooks.join(', ')} but hooks.json is absent or unparseable`);
+  }
+
   for (const entry of fixture.expect.skipped) {
     const what = normalizeWhat(entry.what);
-    if (linked.has(what) || what === 'skills' || what === 'mcp.json') continue;
+    if (linked.has(what) || what === 'skills' || what === 'mcp.json' || what === 'hooks.json') continue;
     if (what.startsWith('skills/')) {
       const dir = join(plugin, what);
       if (!(await isDirectory(dir))) {
@@ -143,19 +156,29 @@ async function checkAgainstDisk(
       }
       continue;
     }
-    add(fixture.id, `skipped entry "${entry.what}" is not one of skills, mcp.json, skills/<dir>, mcp.json#<name>`);
+    if (what.startsWith('hooks.json#')) {
+      const name = what.slice('hooks.json#'.length);
+      if (declaredHooks !== null && !declaredHooks.has(name)) {
+        add(fixture.id, `expects to skip hook event "${name}" but hooks.json does not declare it`);
+      }
+      continue;
+    }
+    add(
+      fixture.id,
+      `skipped entry "${entry.what}" is not one of skills, mcp.json, hooks.json, skills/<dir>, mcp.json#<name>, hooks.json#<event>`,
+    );
   }
 }
 
-/** Server names from a fixture's mcp.json, or null when there is nothing parseable to read. */
-async function mcpServerNames(path: string): Promise<Set<string> | null> {
+/** Member names from a top-level object section of a JSON config file, or null when absent/unparseable. */
+async function jsonSectionKeys(path: string, sectionKey: string): Promise<Set<string> | null> {
   if (!existsSync(path) || (await isDirectory(path))) return null;
   try {
     const parsed: unknown = JSON.parse(await readFile(path, 'utf8'));
     if (typeof parsed !== 'object' || parsed === null) return null;
-    const servers = (parsed as Record<string, unknown>)['mcpServers'];
-    if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return null;
-    return new Set(Object.keys(servers));
+    const section = (parsed as Record<string, unknown>)[sectionKey];
+    if (typeof section !== 'object' || section === null || Array.isArray(section)) return null;
+    return new Set(Object.keys(section));
   } catch {
     return null;
   }

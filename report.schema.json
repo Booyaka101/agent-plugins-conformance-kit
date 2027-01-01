@@ -21,6 +21,11 @@
           "description": "MCP server names, the member names from mcp.json. Order is not significant.",
           "type": "array",
           "items": { "type": "string" }
+        },
+        "hooks": {
+          "description": "Optional. Portable hook event names with at least one loaded handler from hooks.json (Agent Plugins 1.1.0+). Order is not significant. 1.0.0 adapters may omit this field.",
+          "type": "array",
+          "items": { "type": "string" }
         }
       },
       "required": ["skills", "mcpServers"],
@@ -33,7 +38,7 @@
         "type": "object",
         "properties": {
           "what": {
-            "description": "skills/<dir> for a skill, mcp.json#<name> for one server entry, skills or mcp.json for a whole component type.",
+            "description": "skills/<dir> for a skill, mcp.json#<name> for one server entry, hooks.json#<event> for one hook event entry, or skills, mcp.json, hooks.json for a whole component type.",
             "type": "string"
           },
           "ruleId": {

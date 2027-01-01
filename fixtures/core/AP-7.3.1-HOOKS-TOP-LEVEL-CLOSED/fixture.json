@@ -1,0 +1,29 @@
+{
+  "ruleId": "AP-7.3.1-HOOKS-TOP-LEVEL-CLOSED",
+  "confidence": "core",
+  "spec": "7.3.1",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "an unknown top-level field in hooks.json disables hooks only",
+  "rationale": "Unlike plugin.json, hooks.json has no report-and-ignore exception for extra top-level properties.",
+  "quote": "`hooks.json` MUST be a JSON object containing the required `$schema` and `hooks` fields, with no other top-level fields.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": []
+    },
+    "skipped": [
+      {
+        "what": "hooks.json",
+        "ruleId": "AP-7.3.1-HOOKS-TOP-LEVEL-CLOSED"
+      }
+    ],
+    "reported": []
+  }
+}

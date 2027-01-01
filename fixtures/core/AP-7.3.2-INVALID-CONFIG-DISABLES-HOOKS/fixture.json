@@ -1,0 +1,29 @@
+{
+  "ruleId": "AP-7.3.2-INVALID-CONFIG-DISABLES-HOOKS",
+  "confidence": "core",
+  "spec": "7.3.2",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "malformed JSON in hooks.json disables hooks without rejecting the plugin",
+  "rationale": "Invalid hooks.json disables only the portable hooks component so skills continue loading.",
+  "quote": "If `hooks.json` is not valid JSON, targets an Agent Plugins version for which the client has no supported or explicitly recognized compatible version, targets a different Agent Plugins version than `plugin.json`, or does not satisfy the other top-level requirements in §7.3.1, the client MUST disable the portable hooks component for that plugin and continue loading other component types.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": []
+    },
+    "skipped": [
+      {
+        "what": "hooks.json",
+        "ruleId": "AP-7.3.2-INVALID-CONFIG-DISABLES-HOOKS"
+      }
+    ],
+    "reported": []
+  }
+}

@@ -21,8 +21,15 @@ export {
   summarize,
 } from './diff.js';
 
-export type { Confidence, Rule, RuleTable, Severity } from './rules.js';
-export { loadRules, packageRoot, ruleIndex } from './rules.js';
+export type { Confidence, Rule, RuleTable, Severity, SpecVersion } from './rules.js';
+export {
+  DEFAULT_SPEC_VERSION,
+  SUPPORTED_SPEC_VERSIONS,
+  isSpecVersion,
+  loadRules,
+  packageRoot,
+  ruleIndex,
+} from './rules.js';
 
 export type { AdapterResult, CorpusOptions, Launch, RunOptions, RunResult } from './runner.js';
 export {
@@ -41,7 +48,13 @@ export {
 } from './runner.js';
 
 export type { Baseline, BaselineComparison } from './baseline.js';
-export { BaselineError, compareToBaseline, readBaseline, writeBaseline } from './baseline.js';
+export {
+  BaselineError,
+  assertBaselineSpecVersion,
+  compareToBaseline,
+  readBaseline,
+  writeBaseline,
+} from './baseline.js';
 
 export type { Problem } from './verify.js';
 export { skillName, verifyCorpus } from './verify.js';

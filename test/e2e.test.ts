@@ -415,4 +415,86 @@ describe('the CLI', () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('no rule "AP-9.9-NOPE"');
   });
+
+  it('supports --spec 1.1.0 across run, list, rules, verify, show, and explain', async () => {
+    const jsonPath = join(out, 'report-110.json');
+    const junitPath = join(out, 'junit-110.xml');
+    const runRes = await run([
+      'run', '--spec', '1.1.0', '--adapter', ECHO, '--json', jsonPath, '--junit', junitPath, '--quiet',
+    ]);
+    expect(runRes.code).toBe(0);
+    expect(runRes.stderr).toBe('');
+    expect(runRes.stdout).toMatch(/^apconform \S+  spec 1\.1\.0  \d+ fixtures  adapter /m);
+
+    const payload = JSON.parse(await readFile(jsonPath, 'utf8'));
+    expect(payload.specVersion).toBe('1.1.0');
+    expect(payload.summary.fail).toBe(0);
+    expect(payload.summary.error).toBe(0);
+    expect(await readFile(junitPath, 'utf8')).toContain('agent-plugins-conformance-kit 1.1.0');
+
+    const listed = await run(['list', '--spec', '1.1.0', '--fixture', 'HOOKS']);
+    expect(listed.code).toBe(0);
+    expect(listed.stdout).toContain('core/AP-7.3.1-HOOKS-SCHEMA-CANONICAL-VALUE__valid');
+
+    const rules = await run(['rules', '--spec', '1.1.0', '--json']);
+    expect(rules.code).toBe(0);
+    const parsedRules = JSON.parse(rules.stdout);
+    expect(parsedRules.specVersion).toBe('1.1.0');
+    expect(parsedRules.rules).toHaveLength(99);
+
+    const verified = await run(['verify', '--spec', '1.1.0']);
+    expect(verified.code).toBe(0);
+    expect(verified.stdout).toContain('corpus OK:');
+    expect(verified.stdout).toContain('99 rules');
+
+    const shown = await run(['show', 'core/AP-7.3.1-HOOKS-CONFIG-PATH', '--spec', '1.1.0']);
+    expect(shown.code).toBe(0);
+    expect(shown.stdout).toContain('\nhooks.json\n');
+    expect(shown.stdout).toContain('https://agent-plugins.org/schemas/1.1.0/hooks.schema.json');
+
+    const explained = await run(['explain', 'AP-4.1-BOUNDARY-HOOK', '--spec', '1.1.0']);
+    expect(explained.code).toBe(0);
+    expect(explained.stdout).toContain('Agent Plugins 1.1.0');
+    expect(explained.stdout).toContain('If a hook handler `command` fails containment');
+  });
+
+  it('rejects unknown --spec values and baseline spec mismatches before running adapters', async () => {
+    const badSpec = await run(['run', '--spec', '2.0.0', '--adapter', ECHO]);
+    expect(badSpec.code).toBe(2);
+    expect(badSpec.stderr).toContain('--spec accepts 1.0.0 or 1.1.0');
+    expect(badSpec.stdout).toBe('');
+
+    const b10 = join(out, 'baseline-100.json');
+    const rec = await run(['run', '--spec', '1.0.0', '--adapter', ECHO, '--fixture', 'AP-7.1-DEPTH', '--baseline', b10, '--update-baseline']);
+    expect(rec.code).toBe(0);
+
+    const mismatch = await run(['run', '--spec', '1.1.0', '--adapter', ECHO, '--fixture', 'AP-7.1-DEPTH', '--baseline', b10]);
+    expect(mismatch.code).toBe(2);
+    expect(mismatch.stderr).toContain('baseline targets spec "1.0.0" but this run targets spec "1.1.0"');
+    expect(mismatch.stdout).toBe('');
+  });
+
+  it('rewrites canonical $schema URLs at staging time for shared 1.1.0 fixtures only', async () => {
+    const spy = join(out, 'schema-spy.mjs');
+    await writeFile(spy, `
+      import { existsSync, readFileSync } from 'node:fs';
+      import { join } from 'node:path';
+      const dir = process.argv[2];
+      const pj = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8'));
+      const mj = existsSync(join(dir, 'mcp.json')) ? JSON.parse(readFileSync(join(dir, 'mcp.json'), 'utf8')) : null;
+      const fix = JSON.parse(readFileSync(join(dir, '..', 'fixture.json'), 'utf8'));
+      console.error(JSON.stringify({ plugin: pj.$schema, mcp: mj?.$schema ?? null }));
+      if (fix.ruleId === 'AP-7.1-DEPTH' && pj.$schema !== 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json') {
+        process.exit(3);
+      }
+      if (fix.title.includes('1.0.0 beside a 1.1.0') && mj?.$schema !== 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json') {
+        process.exit(4);
+      }
+      console.log(JSON.stringify(fix.expect));
+    `);
+    const shared = await run(['run', '--spec', '1.1.0', '--adapter', spy, '--fixture', 'AP-7.1-DEPTH', '--quiet']);
+    expect(shared.code).toBe(0);
+    const cross = await run(['run', '--spec', '1.1.0', '--adapter', spy, '--fixture', '1.1.0-vs-1.0.0', '--quiet']);
+    expect(cross.code).toBe(0);
+  });
 });

@@ -183,7 +183,28 @@ describe('verifyCorpus against a synthetic corpus', () => {
       },
     );
     const problems = await verifyCorpus(fixtures, oneRule);
-    expect(problems[0]?.message).toContain('is not one of skills, mcp.json');
+    expect(problems[0]?.message).toContain('is not one of skills, mcp.json, hooks.json');
+  });
+
+  it('checks expected hook events and skipped hooks.json entries against hooks.json', async () => {
+    const fixtures = await corpus(
+      'AP-7.1-IMMEDIATE-CHILD',
+      base({
+        expect: {
+          rejected: null,
+          loaded: { skills: [], mcpServers: [], hooks: ['SessionStart', 'MissingEvent'] },
+          skipped: [{ what: 'hooks.json#GhostEvent' }],
+          reported: [],
+        },
+      }),
+      {
+        'plugin.json': JSON.stringify({ $schema: PS, name: 'demo' }),
+        'hooks.json': JSON.stringify({ $schema: PS, hooks: { SessionStart: [{ command: './h' }] } }),
+      },
+    );
+    const messages = (await verifyCorpus(fixtures, oneRule)).map((p) => p.message);
+    expect(messages).toContain('expects hook event "MissingEvent" but hooks.json does not declare it');
+    expect(messages).toContain('expects to skip hook event "GhostEvent" but hooks.json does not declare it');
   });
 
   it('reports a partial fixture with no explanation', async () => {

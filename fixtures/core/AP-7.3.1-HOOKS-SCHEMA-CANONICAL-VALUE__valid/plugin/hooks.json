@@ -1,0 +1,38 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/hooks.schema.json",
+  "hooks": {
+    "SessionStart": [
+      {
+        "command": "./hooks/session-start"
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "command": "./hooks/prompt"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "command": "./hooks/pre-tool",
+        "args": [
+          "--root",
+          "${PLUGIN_ROOT}"
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "command": "./hooks/post-tool",
+        "args": [
+          "--data",
+          "${PLUGIN_DATA}"
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "command": "./hooks/stop"
+      }
+    ]
+  }
+}

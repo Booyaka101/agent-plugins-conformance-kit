@@ -2,13 +2,13 @@
 export interface LoadReport {
   /** `null` when the plugin loaded, otherwise a short client-defined reason. */
   rejected: string | null;
-  loaded: { skills: string[]; mcpServers: string[] };
+  loaded: { skills: string[]; mcpServers: string[]; hooks?: string[] };
   skipped: SkippedEntry[];
   reported: ReportedEntry[];
 }
 
 export interface SkippedEntry {
-  /** `skills/<dir>`, `mcp.json#<name>`, `skills`, or `mcp.json`. */
+  /** `skills/<dir>`, `mcp.json#<name>`, `hooks.json#<event>`, `skills`, `mcp.json`, or `hooks.json`. */
   what: string;
   ruleId?: string;
 }
@@ -125,12 +125,16 @@ export function validateLoadReport(parsed: unknown): ParseResult {
   const loadedRaw = parsed['loaded'];
   let skills: string[] = [];
   let mcpServers: string[] = [];
+  let hooks: string[] | undefined;
   if (!isObject(loadedRaw)) {
     errors.push('missing required object "loaded" with "skills" and "mcpServers" arrays');
   } else {
-    checkKeys(loadedRaw, ['skills', 'mcpServers'], 'loaded', errors);
+    checkKeys(loadedRaw, ['skills', 'mcpServers', 'hooks'], 'loaded', errors);
     skills = stringArray(loadedRaw['skills'], 'loaded.skills', errors);
     mcpServers = stringArray(loadedRaw['mcpServers'], 'loaded.mcpServers', errors);
+    if (loadedRaw['hooks'] !== undefined) {
+      hooks = stringArray(loadedRaw['hooks'], 'loaded.hooks', errors);
+    }
   }
 
   const skipped = entryList(parsed['skipped'], 'skipped', 'what', errors);
@@ -139,7 +143,9 @@ export function validateLoadReport(parsed: unknown): ParseResult {
   checkKeys(parsed, ['rejected', 'loaded', 'skipped', 'reported'], 'load report', errors);
 
   if (errors.length > 0) return { ok: false, error: errors.join('; ') };
-  return { ok: true, report: { rejected, loaded: { skills, mcpServers }, skipped, reported } };
+  const loaded: LoadReport['loaded'] = { skills, mcpServers };
+  if (hooks !== undefined) loaded.hooks = hooks;
+  return { ok: true, report: { rejected, loaded, skipped, reported } };
 }
 
 function preview(text: string): string {

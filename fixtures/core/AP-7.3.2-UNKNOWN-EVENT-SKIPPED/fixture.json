@@ -1,0 +1,31 @@
+{
+  "ruleId": "AP-7.3.2-UNKNOWN-EVENT-SKIPPED",
+  "confidence": "core",
+  "spec": "7.3.2",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "an unknown hook event member is skipped while valid events load",
+  "rationale": "Section 7.3.2 requires skipping unrecognized event names without disabling the rest of hooks.json.",
+  "quote": "If a member of `hooks` has an event name not defined by this specification or its value is not a nonempty array, the client MUST skip that member and continue loading other events and component types.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": [],
+      "hooks": [
+        "SessionStart"
+      ]
+    },
+    "skipped": [
+      {
+        "what": "hooks.json#PostSession",
+        "ruleId": "AP-7.3.2-UNKNOWN-EVENT-SKIPPED"
+      }
+    ],
+    "reported": []
+  }
+}

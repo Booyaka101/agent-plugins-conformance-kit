@@ -1,0 +1,23 @@
+{
+  "ruleId": "AP-5.4-METADATA-TYPE-ONLY",
+  "confidence": "core",
+  "spec": "5.4",
+  "specVersions": [
+    "1.1.0"
+  ],
+  "title": "non-URL privacyPolicyUrl and termsOfServiceUrl strings are accepted in 1.1.0",
+  "rationale": "Section 5.4 validates privacyPolicyUrl and termsOfServiceUrl only by JSON string type, not URL syntax.",
+  "quote": "Clients MUST NOT reject a manifest solely because `version` is not valid Semantic Versioning; `homepage`, `repository`, `author.url`, `privacyPolicyUrl`, or `termsOfServiceUrl` is not a recognized URL; `author.email` is not a recognized email address; or `license` is not an SPDX identifier.",
+  "observability": "report",
+  "expect": {
+    "rejected": null,
+    "loaded": {
+      "skills": [
+        "alpha"
+      ],
+      "mcpServers": []
+    },
+    "skipped": [],
+    "reported": []
+  }
+}

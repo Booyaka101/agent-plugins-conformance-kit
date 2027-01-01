@@ -73,7 +73,21 @@ export interface BaselineComparison {
   missing: string[];
 }
 
-export function compareToBaseline(verdicts: Verdict[], baseline: Baseline): BaselineComparison {
+export function assertBaselineSpecVersion(baseline: Baseline, specVersion: string): void {
+  if (baseline.specVersion !== specVersion) {
+    throw new BaselineError(
+      `baseline targets spec "${baseline.specVersion}" but this run targets spec "${specVersion}". ` +
+        'Use a matching --spec or re-record the baseline with --update-baseline.',
+    );
+  }
+}
+
+export function compareToBaseline(
+  verdicts: Verdict[],
+  baseline: Baseline,
+  specVersion?: string,
+): BaselineComparison {
+  if (specVersion !== undefined) assertBaselineSpecVersion(baseline, specVersion);
   const regressions: Verdict[] = [];
   const known: Verdict[] = [];
   const fixed: string[] = [];
