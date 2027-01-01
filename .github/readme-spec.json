@@ -2,7 +2,7 @@
   "title": "apconform",
   "repo_slug": "agent-plugins-conformance-kit",
   "category": "CONFORMANCE / CI",
-  "meta_right": "v1.1.0 · NODE 22+ · MIT",
+  "meta_right": "v1.2.0 · NODE 22+ · MIT",
   "tagline": "Conformance test suite for Agent Plugins 1.0.0 client loaders with 133 fixtures and a runner.",
   "schematic": "lint",
   "status": "ok",
@@ -15,7 +15,7 @@
   "buttons": [
     {"label": "INSTALL / NPM", "primary": true},
     {"label": "QUICK START"},
-    {"label": "RELEASE v1.1.0"}
+    {"label": "RELEASE v1.2.0"}
   ],
   "pipeline": [
     {

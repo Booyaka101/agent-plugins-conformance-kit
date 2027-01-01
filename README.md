@@ -19,11 +19,11 @@
       <img alt="Quick Start" src=".github/assets/btn-2-dark.svg" height="34" />
     </picture>
   </a>&nbsp;&nbsp;
-  <a href="https://github.com/Booyaka101/agent-plugins-conformance-kit/releases/tag/v1.1.0">
+  <a href="https://github.com/Booyaka101/agent-plugins-conformance-kit/releases/tag/v1.2.0">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/btn-3-light.svg" />
-      <img alt="Release v1.1.0" src=".github/assets/btn-3-dark.svg" height="34" />
+      <img alt="Release v1.2.0" src=".github/assets/btn-3-dark.svg" height="34" />
     </picture>
   </a>
 </p>
