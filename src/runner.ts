@@ -347,7 +347,13 @@ async function stage(
       for (const name of VERSIONED_SCHEMA_FILES) {
         const target = join(pluginRoot, name);
         if (!existsSync(target) || (await isDirectory(target))) continue;
-        if (!isWithin(pluginRoot, await realpath(target))) continue;
+        let resolvedTarget: string;
+        try {
+          resolvedTarget = await realpath(target);
+        } catch {
+          continue;
+        }
+        if (!isWithin(pluginRoot, resolvedTarget)) continue;
         const text = await readFile(target, 'utf8');
         const needle = `agent-plugins.org/schemas/${DEFAULT_SPEC_VERSION}/`;
         if (text.includes(needle)) {

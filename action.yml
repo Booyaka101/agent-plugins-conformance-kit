@@ -105,8 +105,9 @@ runs:
         adapter_abs="$(absolute_path "$APCONFORM_ADAPTER")"
         json_abs="$(absolute_path "$APCONFORM_JSON")"
 
-        args=(run --adapter "$adapter_abs" --spec "$APCONFORM_SPEC" --only "$APCONFORM_ONLY"
+        args=(run --adapter "$adapter_abs" --only "$APCONFORM_ONLY"
               --timeout "$APCONFORM_TIMEOUT" --json "$json_abs")
+        [ -n "$APCONFORM_SPEC" ] && args+=(--spec "$APCONFORM_SPEC")
         [ -n "$APCONFORM_FIXTURE" ] && args+=(--fixture "$APCONFORM_FIXTURE")
         [ "$APCONFORM_STRICT" = "true" ] && args+=(--strict-reporting)
         [ -n "$APCONFORM_JUNIT" ] && args+=(--junit "$(absolute_path "$APCONFORM_JUNIT")")

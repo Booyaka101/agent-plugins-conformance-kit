@@ -484,7 +484,7 @@ describe('the CLI', () => {
       const mj = existsSync(join(dir, 'mcp.json')) ? JSON.parse(readFileSync(join(dir, 'mcp.json'), 'utf8')) : null;
       const fix = JSON.parse(readFileSync(join(dir, '..', 'fixture.json'), 'utf8'));
       console.error(JSON.stringify({ plugin: pj.$schema, mcp: mj?.$schema ?? null }));
-      if (fix.ruleId === 'AP-7.1-DEPTH' && pj.$schema !== 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json') {
+      if (process.env.EXPECT_SCHEMA && pj.$schema !== process.env.EXPECT_SCHEMA) {
         process.exit(3);
       }
       if (fix.title.includes('1.0.0 beside a 1.1.0') && mj?.$schema !== 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json') {
@@ -492,9 +492,17 @@ describe('the CLI', () => {
       }
       console.log(JSON.stringify(fix.expect));
     `);
-    const shared = await run(['run', '--spec', '1.1.0', '--adapter', spy, '--fixture', 'AP-7.1-DEPTH', '--quiet']);
-    expect(shared.code).toBe(0);
-    const cross = await run(['run', '--spec', '1.1.0', '--adapter', spy, '--fixture', '1.1.0-vs-1.0.0', '--quiet']);
+    const shared10 = await run(['run', '--spec', '1.0.0', '--adapter', spy, '--fixture', 'AP-7.1-DEPTH', '--quiet'], {
+      EXPECT_SCHEMA: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+    });
+    expect(shared10.code).toBe(0);
+    const shared11 = await run(['run', '--spec', '1.1.0', '--adapter', spy, '--fixture', 'AP-7.1-DEPTH', '--quiet'], {
+      EXPECT_SCHEMA: 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json',
+    });
+    expect(shared11.code).toBe(0);
+    const cross = await run(['run', '--spec', '1.1.0', '--adapter', spy, '--fixture', '1.1.0-vs-1.0.0', '--quiet'], {
+      EXPECT_SCHEMA: 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json',
+    });
     expect(cross.code).toBe(0);
   });
 });
