@@ -24,6 +24,7 @@ Run it:
 
 ```
 npx apconform run --adapter ./my-adapter.mjs
+npx apconform run --spec 1.1.0 --adapter ./my-110-adapter.mjs
 ```
 
 ## The load report
@@ -31,22 +32,26 @@ npx apconform run --adapter ./my-adapter.mjs
 ```json
 {
   "rejected": null,
-  "loaded": { "skills": ["alpha"], "mcpServers": ["api"] },
+  "loaded": { "skills": ["alpha"], "mcpServers": ["api"], "hooks": ["SessionStart"] },
   "skipped": [{ "what": "skills/broken", "ruleId": "AS-NAME-DIR-MISMATCH" }],
   "reported": [{ "field": "hooks", "ruleId": "AP-5.2-UNKNOWN-FIELD" }]
 }
 ```
 
 `report.schema.json` in this package is the machine-readable version.
-`skipped` and `reported` may be omitted and default to empty arrays. Unknown keys are
+`loaded.hooks`, `skipped`, and `reported` may be omitted and default to empty arrays, so
+existing 1.0.0 adapters do not need to emit `loaded.hooks`. Unknown keys are
 rejected at every report object level, including entries in those arrays.
 
 **`rejected`** is `null` when the plugin loaded, and any short string when it did not. The
 runner compares null against non-null and nothing else, because the specification defines
 no rejection vocabulary. Your reason string only shows up in failure output.
 
-**`loaded.skills`** and **`loaded.mcpServers`** are names, not paths. Skill names come from
-the frontmatter; server names are the member names in `mcp.json`. Order does not matter.
+**`loaded.skills`**, **`loaded.mcpServers`**, and optional **`loaded.hooks`** are names, not
+paths. Skill names come from the frontmatter, server names are the member names in
+`mcp.json`, and hook names are the lifecycle event names (`SessionStart`, `UserPromptSubmit`,
+`PreToolUse`, `PostToolUse`, `Stop`) in `hooks.json` with at least one loaded handler. Order
+does not matter.
 
 **`skipped`** lists components you dropped at a failure boundary. Use:
 
@@ -54,18 +59,23 @@ the frontmatter; server names are the member names in `mcp.json`. Order does not
 | --- | --- |
 | One skill | `skills/<directory-name>` |
 | One MCP server entry | `mcp.json#<server-name>` |
+| One hook event entry or sole invalid handler | `hooks.json#<event-name>` |
 | The whole skills component type | `skills` |
 | The whole MCP component type | `mcp.json` |
+| The whole portable hooks component type | `hooks.json` |
 
 Leading `./`, backslashes and trailing slashes are normalized, so `./skills\broken/` is
 fine. Reporting a skipped component is a SHOULD in the specification, not a MUST, so a
 mismatch here is a warning. `--strict-reporting` promotes it to a failure.
 
-**`reported`** lists manifest fields you reported and ignored. There are exactly two rules
-that produce entries here, and both say MUST report, so a mismatch is a failure:
+**`reported`** lists manifest fields you reported and ignored. In Agent Plugins 1.0.0 there are
+two rules that produce entries here, and both say MUST report, so a mismatch is a failure:
 
 - §5.2, an unknown top-level field. `field` is the field name.
 - §8.1, an `extensions` value that is not an object. `field` is `extensions`.
+
+In Agent Plugins 1.1.0, only §5.2 unknown top-level fields are reported and ignored; a
+non-object `extensions` value or member value is fatal.
 
 **`ruleId`** is optional everywhere it appears. Supply one if you can map your diagnostics
 onto this kit's rule ids (`apconform rules` lists them); a different id is reported as a
